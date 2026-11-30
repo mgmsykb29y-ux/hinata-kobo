@@ -103,6 +103,25 @@ body.inarena #pad{display:none}
 #ask{position:relative;width:62px;height:62px;border-radius:50%;overflow:hidden;background:#fff8e4;border:3px solid var(--ink);padding:0;min-height:0;font-size:13px}
 #ask i{position:absolute;left:0;right:0;bottom:0;background:#ffd24a}
 #ask span{position:relative}
+.eqframe{display:flex;align-items:center;justify-content:center;gap:10px;background:#efe2c8;border:3px solid var(--ink);border-radius:12px;padding:10px 6px;margin-bottom:6px}
+.eqcol{display:flex;flex-direction:column;gap:10px}
+.eqhero{width:112px;height:124px;display:flex;align-items:center;justify-content:center;background:#c8b48c;border:3px solid var(--ink);border-radius:10px}
+.eqhero img{image-rendering:pixelated}
+.eqs{width:58px;height:58px;min-height:0;padding:2px;background:#8b7a5c;border:3px solid var(--ink);border-radius:8px;box-shadow:inset 3px 3px 0 #6a5a40;display:flex;align-items:center;justify-content:center;color:#f4ead2;font-size:12px}
+.eqs.full{background:#b8a47c}
+.eqs.sel{outline:3px solid #ffb23e;outline-offset:1px;background:#ffd88a}
+.eqs.locked{opacity:.5}
+.eqhands{display:flex;justify-content:center;gap:10px;margin:6px 0}
+.eqstat{text-align:center;margin:2px 0 4px}
+.eqtabs{display:flex;gap:6px;margin:6px 0}
+.eqtabs button{flex:1;min-height:40px}
+.eqgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:#8b7a5c;border:3px solid var(--ink);border-radius:8px;padding:4px}
+.eqc{position:relative;aspect-ratio:1;min-height:0;padding:2px;background:#c6b48e;border:2px solid #5a4a34;border-radius:4px;box-shadow:inset 2px 2px 0 #a8946c;display:flex;align-items:center;justify-content:center}
+.eqc img{width:90%;height:90%}
+.eqc.on{background:#ffd88a}
+.eqc i{position:absolute;left:3px;bottom:3px;width:7px;height:7px;border-radius:2px;border:1px solid var(--ink)}
+.eqc b{position:absolute;right:2px;top:0;font-size:11px;color:var(--ink)}
+.eqc u{position:absolute;right:2px;bottom:1px;font-size:9px;text-decoration:none;background:#ffeede;border-radius:3px;padding:0 1px}
 #ashd{position:relative;width:48px;height:48px;border-radius:12px;overflow:hidden;background:#e8eef8;border:3px solid var(--ink);padding:0;min-height:0;font-size:12px}
 #ashd i{position:absolute;left:0;right:0;bottom:0;background:#9cc4ff}
 #ashd span{position:relative}
@@ -1399,10 +1418,11 @@ function afterBattle(done) {
 const sellPrice = i => [0, 10, 30, 80, 200, 450, 900][i.r] * (W[i.w].kind === 'secret' ? 2 : 1);
 const RECIPES = [['鋼塊', [['凡鉄塊', 3]]], ['赤熱鋼', [['鋼塊', 1], ['赤錆鉄', 3]]], ['蒼水鋼', [['鋼塊', 1], ['清流石', 3]]], ['翠風鋼', [['鋼塊', 1], ['翠鉱', 3]]], ['剛岩鋼', [['鋼塊', 1], ['土鉄', 3]]], ['紫電鋼', [['鋼塊', 1], ['雷鉱', 3]]]];
 SCREENS.bag = () => {
-  const tab = arg.tab || 'weapon';
-  const tabs = '<div class="g4">' + [['weapon', '武器'], ['item', '道具'], ['mat', '素材'], ['process', isOpen('process') ? '加工' : '？？？']].map(([k, n]) => '<button ' + (n === '？？？' ? 'disabled ' : '') + 'class="' + (tab === k ? 'on' : '') + '" ' + on(() => { arg = { tab: k }; render(); }) + '>' + n + '</button>').join('') + '</div>';
+  const tab = !arg.tab || arg.tab === 'weapon' ? 'equip' : arg.tab;
+  const tabs = '<div class="g4">' + [['equip', '装備'], ['item', '道具'], ['mat', '素材'], ['process', isOpen('process') ? '加工' : '？？？']].map(([k, n]) => '<button ' + (n === '？？？' ? 'disabled ' : '') + 'class="' + (tab === k ? 'on' : '') + '" ' + on(() => { arg = { tab: k }; render(); }) + '>' + n + '</button>').join('') + '</div>';
   let body = '';
-  if (tab === 'weapon') {
+  if (tab === 'equip') body = equipBody();
+  else if (tab === 'weapon') {
     body = (isOpen('armor') ? '<button style="height:46px;width:100%;background:#cfe4dc" ' + on(() => go('armory', { tab: 'own' })) + '>防具：' + (['body', 'charm'].map(k => worn(k) ? ARM[worn(k).id].n : 'なし').join('・')) + '</button>' : '') + (isOpen('mastery') ? '<button style="height:44px;width:100%;background:#ffe9c0" ' + on(mastList) + '>武器種の熟練</button>' : '') + '<div class="small">装備は3本まで（左上の印が装備中）。刻印石 ' + S.stone + '</div>' + filterBar(S.inv, 'wpn', READ_WPN) + '<div class="g3">' + narrow(S.inv.slice(), 'wpn', READ_WPN).sort((a, b) => S.equip.includes(b.u) - S.equip.includes(a.u)).map(i => '<button class="tile ' + (S.equip.includes(i.u) ? 'on' : '') + '" ' + on(() => detail(i.u)) + '>' + img(W[i.w].img, 56) + '<span>' + (S.equip.includes(i.u) ? '◆' : '') + wname(i) + '</span>' + badge(i) + '<span>' + elName(W[i.w].el) + '・威力' + power(i) + '</span></button>').join('') + '</div>';
   } else if (tab === 'item') {
     body = spiritCard() + herbLine() + (owned().map(k => '<div class="card row">' + itemIcon(k, 36) + '<div class="grow small"><b>' + ITEMS[k].n + '</b>　×' + S.items[k] + '<br>' + ITEMS[k].d + '</div></div>').join('') || '<div class="small">道具はまだ持っていない。調合小屋で作ろう。</div>') + '<div class="small">刻印石 ' + S.stone + '</div>';
@@ -6502,6 +6522,101 @@ MANUAL.push(['セット効果', '鎧と護符と、持っていく武器のど�
 MANUAL.push(['変形武器', '鍛冶の画面の下の変形の台から。形のちがうランク3以上の2本を合わせる（金3000・結晶3、元の2本はなくなる）。戦闘中、手に持っているその武器のボタンをもう一度押すと変形し、周りに一撃（2.5秒に1回）。', 'morph']);
 MANUAL.push(['武器の継承', '物語クリア後、鍛冶の画面の下の継承の炉から。300体以上倒した武器を溶かし、同じ形の武器に魂を受け継がせる（金2000）。代を重ねるたびに威力+5%、いちばん強い付与効果・倒した数・二つ名・宿った魂も受け継ぐ。最大九代目。', 'heir']);
 window.G2_READY = 1;
+// ---------- the equipment screen: the smith in the middle, gear slots around, belongings below ----------
+let EQ = { slot: null, cat: 'weapon' };
+const EQ_CATS = () => [['weapon', '武器', true], ['armor', '防具', isOpen('armor')], ['shield', '盾', isOpen('shield')], ['ring', '指輪', isOpen('ring')]].filter(c => c[2]);
+// one square of the equipment frame
+function eqSlot(label, icon, on_, sel, locked) {
+  if (locked) return '<div class="eqs locked"><span>？？？</span></div>';
+  return '<button class="eqs' + (sel ? ' sel' : '') + (icon ? ' full' : '') + '" ' + on(on_) + '>' + (icon || '<span>' + label + '</span>') + '</button>';
+}
+const eqImg = (src, px = 40) => '<img src="' + src + '" alt="" style="width:' + px + 'px;height:' + px + 'px;image-rendering:pixelated">';
+function eqPick(slot, cat) {
+  EQ.slot = EQ.slot === slot ? null : slot;
+  if (EQ.slot) EQ.cat = cat;
+  render();
+}
+// put a weapon into one of the three hands
+function equipAt(u, k) {
+  const eq = S.equip.slice();
+  const at = eq.indexOf(u);
+  if (at >= 0) { if (eq[k] !== undefined) { eq[at] = eq[k]; eq[k] = u; } }
+  else if (k < eq.length) eq[k] = u;
+  else eq.push(u);
+  S.equip = eq.filter(Boolean).slice(0, 3);
+  save();
+}
+function eqTapItem(cat, id) {
+  const s = EQ.slot;
+  if (cat === 'weapon') {
+    if (s && s.startsWith('w')) { equipAt(id, +s.slice(1)); EQ.slot = null; Sound.play('get'); render(); return; }
+    detail(id);
+    return;
+  }
+  if (cat === 'armor') {
+    const a = S.armor.find(x => x.u === id);
+    if (!a) return;
+    const k = ARM[a.id].kind;
+    if (s === k || s === null) {
+      const on_ = S.wear[k] === a.u;
+      show('<div class="row">' + img(ARM[a.id].img, 56) + '<div class="grow"><b>' + ARM[a.id].n + '</b> ' + rankBadge(a.r) + '<br><span class="small">' + GEAR_NAME[k] + '</span></div></div>' + gearStats(a), [[on_ ? '外す' : '身につける', () => { S.wear[k] = on_ ? 0 : a.u; EQ.slot = null; save(); render(); }, 'on'], ['閉じる', null]]);
+    }
+    return;
+  }
+  if (cat === 'shield') {
+    const sh = g2().shields.find(x => x.u === id);
+    if (!sh) return;
+    const on_ = g2().wear.shield === sh.u;
+    show('<div class="row">' + eqImg(ART.icon['sh' + elIdx(sh.el)], 48) + '<div class="grow"><b>' + shieldName(sh) + '</b><br><span class="small">体力+' + SHIELD_HP[sh.r] + '・被害軽減+' + SHIELD_DEF[sh.r] + '%<br>技：' + SHIELD_SK[sh.el][0] + '（' + SHIELD_SK[sh.el][1] + '）</span></div></div>', [[on_ ? '外す' : '持つ', () => { g2().wear.shield = on_ ? 0 : sh.u; EQ.slot = null; save(); render(); }, 'on'], ['閉じる', null]]);
+    return;
+  }
+  if (cat === 'ring') {
+    const r = RINGS[id];
+    const on_ = g2().wear.ring === id;
+    show('<div class="row">' + eqImg(ART.icon[r.icon], 48) + '<div class="grow"><b>' + r.n + '</b><br><span class="small">' + r.d + '</span></div></div>', [[on_ ? '外す' : 'つける', () => { g2().wear.ring = on_ ? '' : id; EQ.slot = null; save(); render(); }, 'on'], ['閉じる', null]]);
+  }
+}
+// what one cell of the grid shows
+function eqGrid(cat) {
+  if (cat === 'weapon') {
+    const list = narrow(S.inv.slice(), 'wpn', READ_WPN).sort((a, b) => S.equip.includes(b.u) - S.equip.includes(a.u) || power(b) - power(a));
+    return filterBar(S.inv, 'wpn', READ_WPN) + (list.length ? '' : NONE_MATCH) + '<div class="eqgrid">' + list.map(i => '<button class="eqc' + (S.equip.includes(i.u) ? ' on' : '') + '" ' + on(() => eqTapItem('weapon', i.u)) + '>' + img(W[i.w].img, 44) + '<i style="background:' + RCOL[Math.min(6, i.r)] + '"></i>' + (S.equip.includes(i.u) ? '<b>' + (S.equip.indexOf(i.u) + 1) + '</b>' : '') + (i.soul ? '<u>魂</u>' : '') + '</button>').join('') + '</div>';
+  }
+  if (cat === 'armor') {
+    const k = EQ.slot === 'body' || EQ.slot === 'charm' ? EQ.slot : null;
+    const list = S.armor.filter(a => !k || ARM[a.id].kind === k).sort((a, b) => b.r - a.r);
+    return (list.length ? '<div class="eqgrid">' + list.map(a => '<button class="eqc' + (S.wear[ARM[a.id].kind] === a.u ? ' on' : '') + '" ' + on(() => eqTapItem('armor', a.u)) + '>' + img(ARM[a.id].img, 44) + '<i style="background:' + RCOL[a.r] + '"></i></button>').join('') + '</div>' : '<div class="card small">防具はまだないよ。</div>') + '<button class="small" style="width:100%;margin-top:6px" ' + on(() => go('armory')) + '>防具の台へ</button>';
+  }
+  if (cat === 'shield') {
+    const list = g2().shields.slice().sort((a, b) => b.r - a.r);
+    return (list.length ? '<div class="eqgrid">' + list.map(s => '<button class="eqc' + (g2().wear.shield === s.u ? ' on' : '') + '" ' + on(() => eqTapItem('shield', s.u)) + '>' + eqImg(ART.icon['sh' + elIdx(s.el)], 40) + '<i style="background:' + RCOL[s.r] + '"></i></button>').join('') + '</div>' : '<div class="card small">盾はまだないよ。</div>') + '<button class="small" style="width:100%;margin-top:6px" ' + on(() => go('gear2')) + '>盾と指輪の台へ</button>';
+  }
+  const list = g2().rings;
+  return (list.length ? '<div class="eqgrid">' + list.map(k => '<button class="eqc' + (g2().wear.ring === k ? ' on' : '') + '" ' + on(() => eqTapItem('ring', k)) + '>' + eqImg(ART.icon[RINGS[k].icon], 40) + '</button>').join('') + '</div>' : '<div class="card small">指輪はまだないよ。</div>') + '<button class="small" style="width:100%;margin-top:6px" ' + on(() => go('gear2')) + '>盾と指輪の台へ</button>';
+}
+function equipBody() {
+  const g = window.G2_READY ? true : false;
+  const ws = S.equip.map(u => S.inv.find(i => i.u === u));
+  const body = worn('body');
+  const charm = worn('charm');
+  const sh = g && wornShield();
+  const rg = g && isOpen('ring') && g2().wear.ring ? RINGS[g2().wear.ring] : null;
+  const st = g ? setOf() : null;
+  const gear = wornGear();
+  const left = eqSlot('鎧', body && img(ARM[body.id].img, 40), () => eqPick('body', 'armor'), EQ.slot === 'body', !isOpen('armor')) + eqSlot('護符', charm && img(ARM[charm.id].img, 40), () => eqPick('charm', 'armor'), EQ.slot === 'charm', !isOpen('armor'));
+  const right = eqSlot('盾', sh && eqImg(ART.icon['sh' + elIdx(sh.el)]), () => eqPick('shield', 'shield'), EQ.slot === 'shield', !(g && isOpen('shield'))) + eqSlot('指輪', rg && eqImg(ART.icon[rg.icon]), () => eqPick('ring', 'ring'), EQ.slot === 'ring', !(g && isOpen('ring')));
+  const hands = [0, 1, 2].map(k => eqSlot('武器' + (k + 1), ws[k] && img(W[ws[k].w].img, 44), () => eqPick('w' + k, 'weapon'), EQ.slot === 'w' + k, false)).join('');
+  const maxhp = hallHp(maxHp(shards(), equipped()));
+  const frame = '<div class="eqframe"><div class="eqcol">' + left + '</div><div class="eqhero">' + img(G.hero, 96, 112) + '</div><div class="eqcol">' + right + '</div></div>' +
+    '<div class="eqstat small">体力 <b>' + maxhp + '</b>　被害軽減 <b>' + Math.round(gear.def) + '%</b>' + (st ? '　<b style="color:#b0780a">' + st.n + '</b>' : '') + (rg ? '<br>' + rg.n + '：' + rg.d : '') + '</div>' +
+    '<div class="eqhands">' + hands + '</div>' +
+    (EQ.slot ? '<div class="small" style="text-align:center;color:#b0780a">下から入れる物をタップ（もう一度欄を押すとやめる）</div>' : '<div class="small" style="text-align:center">欄をタップ→下の持ち物をタップで付け替え。持ち物だけタップすると詳しく見られる</div>');
+  const cats = EQ_CATS();
+  if (!cats.some(c => c[0] === EQ.cat)) EQ.cat = 'weapon';
+  const ctabs = '<div class="eqtabs">' + cats.map(([k, n]) => '<button class="' + (EQ.cat === k ? 'on' : '') + '" ' + on(() => { EQ.cat = k; if (EQ.slot && !(k === 'weapon' ? EQ.slot.startsWith('w') : k === 'armor' ? EQ.slot === 'body' || EQ.slot === 'charm' : EQ.slot === k)) EQ.slot = null; render(); }) + '>' + n + '</button>').join('') + '</div>';
+  const extra = EQ.cat === 'weapon' ? (isOpen('mastery') ? '<button class="small" style="width:100%;background:#ffe9c0;margin-bottom:6px" ' + on(mastList) + '>武器種の熟練</button>' : '') + '<div class="small">刻印石 ' + S.stone + '　数字＝持っていく順</div>' : '';
+  return frame + ctabs + extra + eqGrid(EQ.cat);
+}
 render();
 checkGoals();
 initCloud();
