@@ -2902,7 +2902,7 @@ function sectionFoes(a, ar) {
   });
 }
 // tuning: field foes die in a few blows; lords keep their full strength
-const FOE_HP_K = 0.3, FOE_ATK_K = 0.6, BOSS_HP_K = 1.5, BOSS_ATK_K = 1.15;
+const FOE_HP_K = 0.34, FOE_ATK_K = 0.7, BOSS_HP_K = 1.75, BOSS_ATK_K = 1.32;
 // a weapon above the land's level cuts through its common foes all the faster
 const LAND_RANK = [2, 3, 3, 4, 5, 6, 6, 4, 5, 6, 6, 6];
 // the lands after the story are meant for gear made after the story: [lord health, lord attack, field foes]
@@ -5729,11 +5729,11 @@ const MEM_ATK = 0.01;
 const MEM_HP = 0.02;
 UNL.memory = ['欠片の記憶', '取り戻した欠片を炉で温めると、火の精霊が<b>昔の記憶</b>を思い出すようになったよ。鍛冶の画面のいちばん下、「欠片の記憶」から。<br>思い出すたびに、親方の<b>攻撃+1%</b>と<b>体力+2%</b>（ずっと続く）。'];
 OPENERS.push({ key: 'memory', ready: () => S.bosses[1] > 0 });
-MANUAL.push(['欠片の記憶', '鍛冶の画面のいちばん下から。主を倒した土地の記憶を、その主の落とし物2個・結晶・金で炉に温めて思い出す。ひとつごとに攻撃+1%・体力+2%。全部で12の記憶がある。', 'memory']);
+MANUAL.push(['欠片の記憶', '鍛冶の画面のいちばん下から。主を倒した土地の記憶を、その主の落とし物1個・結晶・金で炉に温めて思い出す。ひとつごとに攻撃+1%・体力+2%。全部で12の記憶がある。', 'memory']);
 const memDone = () => (S.mem && typeof S.mem === 'object' ? Object.keys(S.mem).filter(k => S.mem[k] && MEMS.some(m => String(m[0]) === k)).length : 0);
 const memAtk = () => 1 + memDone() * MEM_ATK;
 const memHp = () => 1 + memDone() * MEM_HP;
-const memCost = k => ({ n: 2, crystal: 3 + k, gold: 300 * (k + 1) });
+const memCost = k => ({ n: 1, crystal: 3 + k, gold: 300 * (k + 1) });
 const memReady = (m, k) => S.bosses[m[0]] > 0 && !(S.mem && S.mem[m[0]]) && have(MID[MEM_MAT(m[0])]) >= memCost(k).n && S.crystal >= memCost(k).crystal && S.gold >= memCost(k).gold;
 function recall(k) {
   const m = MEMS[k];
