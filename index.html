@@ -1045,7 +1045,7 @@ SCREENS.forge = () => {
     (isOpen('armor') ? '<button style="height:50px;background:#cfe4dc;flex-shrink:0" ' + on(() => go('armory')) + '>防具の台（鎧・護符）</button>' : '<button disabled>？？？</button>') +
     (isOpen('tengai') ? '<button style="height:50px;background:#e0f4ff;flex-shrink:0" ' + on(() => go('tengai')) + '>天の炉</button>' : '<button disabled>？？？</button>') +
     (isOpen('memory') ? '<button style="height:50px;background:#ffe9a8;flex-shrink:0" ' + on(() => go('memory')) + '>欠片の記憶（' + memDone() + ' / ' + MEMS.length + '）</button>' : '') +
-    '<div class="g2">' + [['dummy', '試し斬り場', '#f4dcc0'], ['dye', '染め込み', '#e0ecff'], ['morph', '変形の台', '#e8dcff'], ['heir', '継承の炉', '#ffe0d0']].filter(([k]) => isOpen(k)).map(([k, n, c]) => '<button style="height:48px;background:' + c + '" ' + on(() => go(k)) + '>' + n + '</button>').join('') + '</div>';
+    '<div class="g2">' + [['dummy', '試し斬り場', '#f4dcc0'], ['dye', '染め込み', '#e0ecff'], ['morph', '変形の台', '#e8dcff']].filter(([k]) => isOpen(k)).map(([k, n, c]) => '<button style="height:48px;background:' + c + '" ' + on(() => go(k)) + '>' + n + '</button>').join('') + '</div>';
 };
 AFTER.forge = () => once('forge', '武器の形を選んで、<b>刃・柄・装飾</b>に素材を入れてね。素材を<b>長押し</b>すると、どんな武器になりやすいかがわかるよ。<br><br>属性は素材の合計で決まって、刃がいちばん強く効くよ。レア度は素材ランクで決まるんだ。<br><br>影のままの武器は、まだ見ぬ一本だよ。');
 
@@ -2813,7 +2813,7 @@ const weaponTile = (i, fn, sel) => '<button class="tile ' + (sel ? 'on' : '') + 
 SCREENS.fuse = () => {
   const base = S.inv.find(i => i.u === FU.base);
   const mat = base && S.inv.find(i => i.u === FU.mat && i !== base);
-  const top = head('継承の祠', 'home', '金 ' + S.gold);
+  const top = head('継承の祠', 'home', '金 ' + S.gold) + (typeof shrineTabs === 'function' ? shrineTabs('fuse') : '');
   const byPower = S.inv.slice().sort((a, b) => power(b) - power(a));
   if (!base) return top + talk('2本の武器をひとつにできるよ。まず、<b>残す武器</b>を選んでね。威力が上がり、もう1本の効果をひとつ引き継げるんだ。') + '<div class="g3">' + byPower.map(i => weaponTile(i, () => { FU = { base: i.u, mat: 0, pick: '', drop: undefined }; render(); })).join('') + '</div>';
   const back = '<button class="small" ' + on(() => { FU = { base: 0, mat: 0, pick: '', drop: undefined }; render(); }) + '>選び直す</button>';
@@ -6485,7 +6485,7 @@ SCREENS.morph = () => {
 // ===== 9. passing a weapon's spirit on =====
 const GEN_NAME = ['', '', '二代目', '三代目', '四代目', '五代目', '六代目', '七代目', '八代目', '九代目'];
 const HEIR_KC = 300;
-UNL.heir = ['武器の継承', '鍛冶の画面のいちばん下に<b>継承の炉</b>ができたよ。<br>たくさん敵を倒した武器（' + HEIR_KC + '体以上）を炉で溶かすと、その<b>魂を同じ形の新しい武器</b>に受け継がせられる。<br>名前が「二代目」「三代目」…と重なり、代を重ねるほど強くなる（1代ごとに威力+5%、いちばん強い付与効果と倒した数も受け継ぐ）。'];
+UNL.heir = ['襲名（武器の継承）', '町はずれの<b>継承の祠</b>に「<b>襲名</b>」のタブができたよ。<br>たくさん敵を倒した武器（' + HEIR_KC + '体以上）を炉で溶かすと、その<b>魂を同じ形の新しい武器</b>に受け継がせられる。<br>名前が「二代目」「三代目」…と重なり、代を重ねるほど強くなる（1代ごとに威力+5%、いちばん強い付与効果と倒した数も受け継ぐ）。'];
 OPENERS.push({ key: 'heir', ready: () => !!S.ending });
 let HEIR = { a: 0, b: 0 };
 const heirOld = i => !lockedW(i) && (i.kc || 0) >= HEIR_KC && W[i.w].kind !== 'junk';
@@ -6522,7 +6522,7 @@ SCREENS.heir = () => {
   const b = S.inv.find(x => x.u === HEIR.b);
   const tile = (x, k) => '<button class="tile' + (x === a || x === b ? ' on' : '') + '" ' + on(() => { HEIR[k] = HEIR[k] === x.u ? 0 : x.u; if (k === 'a') HEIR.b = 0; render(); }) + '>' + img(W[x.w].img, 44) + wname(x) + '<span>倒した数 ' + (x.kc || 0) + '</span>' + badge(x) + '</button>';
   const ok = a && b && S.gold >= 2000;
-  return head('継承の炉', 'forge', '金 ' + S.gold) + '<div class="card small">①溶かす武器（' + HEIR_KC + '体以上倒した物）②受け継ぐ同じ形の武器を選ぶ。費用 金2000。溶かした武器はなくなる。</div>' +
+  return head('継承の祠', 'home', '金 ' + S.gold) + shrineTabs('heir') + '<div class="card small">①溶かす武器（' + HEIR_KC + '体以上倒した物）②受け継ぐ同じ形の武器を選ぶ。費用 金2000。溶かした武器はなくなる。</div>' +
     '<div class="small">① 溶かす武器</div>' + (olds.length ? '<div class="g3">' + olds.map(x => tile(x, 'a')).join('') + '</div>' : '<div class="card small">まだ' + HEIR_KC + '体倒した武器がないよ。使い込もう。</div>') +
     (a ? '<div class="small">② 受け継ぐ武器（' + TNAME[W[a.w].t] + '）</div>' + (news.length ? '<div class="g3">' + news.map(x => tile(x, 'b')).join('') + '</div>' : '<div class="card small">同じ形の武器を打とう。</div>') : '') +
     '<button class="' + (ok ? 'on' : '') + '" style="width:100%;height:52px;margin-top:6px" ' + (ok ? '' : 'disabled ') + on(() => show('<div>' + wname(a) + 'を溶かして、' + wname(b) + 'に受け継がせる？</div>', [['継承する', inherit, 'on'], ['やめる', null]])) + '>継承する</button>';
@@ -6555,8 +6555,14 @@ MANUAL.push(['盾', '防具の台の「盾・指輪」から。その属性の�
 MANUAL.push(['宿り武器', 'ランク4以上の武器を打つと4%で魂が宿る。性格ごとの頼みごと（熱血＝魔物を倒す、誇り高い＝強敵・主、知恵者＝弱点属性でとどめ、気まぐれ＝持ち替え直後に倒す）を叶えると成長。Lv1 攻撃+5%、Lv2 性格の力、Lv3 攻撃+15%と「・真」。', 'soul']);
 MANUAL.push(['セット効果', '鎧と護符と、持っていく武器のどれか1本の属性がそろうとつく。同じ属性の盾も持つと1.5倍。火＝攻撃と爆発、水＝守りと回復、風＝速さと移動、地＝守りと体力、雷＝会心と速さ、光＝弱点と回復、闇＝攻撃と必殺技。', 'set']);
 MANUAL.push(['変形武器', '鍛冶の画面の下の変形の台から。形のちがうランク3以上の2本を合わせる（金3000・結晶3、元の2本はなくなる）。戦闘中、手に持っているその武器のボタンをもう一度押すと変形し、周りに一撃（2.5秒に1回）。', 'morph']);
-MANUAL.push(['武器の継承', '物語クリア後、鍛冶の画面の下の継承の炉から。300体以上倒した武器を溶かし、同じ形の武器に魂を受け継がせる（金2000）。代を重ねるたびに威力+5%、いちばん強い付与効果・倒した数・二つ名・宿った魂も受け継ぐ。最大九代目。', 'heir']);
+MANUAL.push(['襲名（武器の継承）', '物語クリア後、継承の祠の「襲名」タブから。「溶かし込む」は残す武器を強くする、「襲名」は使い込んだ武器の名と魂を同じ形の新しい武器に受け継がせる。300体以上倒した武器を溶かし、同じ形の武器に魂を受け継がせる（金2000）。代を重ねるたびに威力+5%、いちばん強い付与効果・倒した数・二つ名・宿った魂も受け継ぐ。最大九代目。', 'heir']);
 window.G2_READY = 1;
+
+// the shrine holds both ways of passing a weapon on: melting one into another, and passing the name down
+function shrineTabs(cur) {
+  if (!isOpen('heir')) return '';
+  return '<div class="g2" style="margin-bottom:6px"><button class="' + (cur === 'fuse' ? 'on' : '') + '" ' + on(() => { FU = { base: 0, mat: 0, pick: '', drop: undefined }; go('fuse'); }) + '>溶かし込む<br><span class="small">残す武器を強くする</span></button><button class="' + (cur === 'heir' ? 'on' : '') + '" ' + on(() => go('heir')) + '>襲名する<br><span class="small">名と魂を次の代へ</span></button></div>';
+}
 // ---------- the equipment screen: the smith in the middle, gear slots around, belongings below ----------
 let EQ = { slot: null, cat: 'weapon' };
 const EQ_CATS = () => [['weapon', '武器', true], ['armor', '防具', isOpen('armor')], ['shield', '盾', isOpen('shield')], ['ring', '指輪', isOpen('ring')]].filter(c => c[2]);
@@ -7099,7 +7105,7 @@ function recommendGear() {
 // ===== the map of features =====
 const WHERE = {
   armor: '工房の防具の台', fuel: '鍛冶の燃料の枠', quench: '鍛冶の焼き入れの枠', evo: '持ち物の武器の詳しい画面', tengai: '鍛冶の画面の天の炉', dungeon: '町の地下宮', tales: '依頼カウンター', memory: '鍛冶の画面の下', rival: '依頼カウンター',
-  dream: '地図の下', core: '叩いて打つ', dummy: '鍛冶の画面の下', cook: '調合小屋', ring: '防具の台の「盾・指輪」', dye: '鍛冶の画面の下', shield: '防具の台の「盾・指輪」', soul: '武器の詳しい画面', set: '防具の台', morph: '鍛冶の画面の下', heir: '鍛冶の画面の下',
+  dream: '地図の下', core: '叩いて打つ', dummy: '鍛冶の画面の下', cook: '調合小屋', ring: '防具の台の「盾・指輪」', dye: '鍛冶の画面の下', shield: '防具の台の「盾・指輪」', soul: '武器の詳しい画面', set: '防具の台', morph: '鍛冶の画面の下', heir: '町はずれの継承の祠「襲名」',
   auto: '鍛冶の画面', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
 };
 SCREENS.features = () => {
