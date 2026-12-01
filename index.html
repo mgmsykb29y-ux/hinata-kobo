@@ -1038,7 +1038,7 @@ SCREENS.forge = () => {
     orderBanner() + (isOpen('night') ? '<div class="card small" style="background:' + (isNight() ? '#e2dcff' : '#fff2b8') + '">' + (isNight() ? '☾ 月の鍛冶：付与効果が増えることがある。光と闇の秘伝は威力+10%' : '☀ 太陽の鍛冶：威力+5%（火属性は+10%）') + '</div>' : '') + '<div class="g6">' + types + '</div><div class="small">' + TNAME[F.type] + '：' + TYPES[F.type].d + '</div>' +
     '<div class="blue"><div style="display:flex;justify-content:center"><img src="' + p.shadow + '" alt="" style="width:104px;height:104px;' + (p.show ? '' : 'filter:brightness(0);opacity:.55') + '"></div>' +
     '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + boardHtml() + '</div>' +
-    (isOpen('auto') ? '<button style="height:44px;width:100%;background:#d8f0ff;margin-bottom:6px" ' + on(autoFill) + '>おまかせ（' + TNAME[F.type] + 'の新しい武器の素材を置く）</button>' : '') + '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
+     + '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
     '<div class="small">素材の袋（' + pickName() + 'に使える物。数字は素材ランク）</div>' + filterBar(usable, 'forge', READ_MAT) + '<div class="g3">' + (list || (usable.length ? NONE_MATCH : '<div class="small">使える素材がないよ。冒険や町の商人で手に入れよう。</div>')) + '</div>' +
     ([...new Set(forgeTraits().filter(Boolean))].map(t => '<div class="card small" style="background:#f6e4ff"><b>' + TRAITS[t].n + '</b>：' + TRAITS[t].d + '</div>').join('')) +
     (isOpen('process') ? '<button class="small" ' + on(() => go('bag', { tab: 'process' })) + '>素材を加工して上位素材を作る</button>' : '') +
@@ -1742,7 +1742,7 @@ SCREENS.clients = () => {
     else if (c.away) body = held + '<div class="small" style="margin-top:6px">冒険中… あと' + Math.ceil((c.away.at - now) / 1000) + '秒ほど。<br>鍛冶を1回打つと1分早まり、探索して帰るとすぐ戻るよ。</div>';
     else {
       body = '<div class="small" style="margin-top:6px;border-left:4px solid var(--orange);padding-left:8px">' + orderText(def.id, c.order) + '</div>' + held +
-        '<div class="g2" style="margin-top:6px"><button style="background:var(--orange)" ' + on(() => { F.order = def.id; go('forge'); }) + '>打ちに行く</button><button ' + on(() => offerList(def.id)) + '>手持ちから渡す</button></div>' +
+        (isOpen('auto') ? '<button style="width:100%;margin-top:6px;background:#d8f0ff" ' + on(() => afForOrder(def.id)) + '>おまかせで依頼に合う素材を置く</button>' : '') + '<div class="g2" style="margin-top:6px"><button style="background:var(--orange)" ' + on(() => { F.order = def.id; go('forge'); }) + '>打ちに行く</button><button ' + on(() => offerList(def.id)) + '>手持ちから渡す</button></div>' +
         '<div class="g2" style="margin-top:6px"><button class="small" ' + on(() => orderHint(def.id)) + '>精霊に相談</button><button class="small" ' + on(() => { c.order = newOrder(def.id, level(c)); save(); render(); }) + '>別の注文を聞く</button></div>' +
         (c.weapon ? '<button style="width:100%;margin-top:6px;background:var(--green)" ' + on(() => sendAgain(def.id)) + '>今の武器で冒険に送り出す</button>' : '');
     }
@@ -6787,7 +6787,7 @@ function rarDecorate(root) {
 // ---------- leave it to the smith: fill the slots for a weapon not yet made, of the chosen type ----------
 UNL.auto = ['おまかせ', '鍛冶の画面に<b>おまかせ</b>ボタンができたよ。<br>選んでいる武器種で、<b>まだ打ったことのない武器</b>ができる素材を自動で置いてくれる。道づくりに要る素材や、珍しい素材はなるべく使わない。'];
 OPENERS.push({ key: 'auto', ready: () => (S.crafted || 0) >= 3 });
-MANUAL.push(['おまかせ', '鍛冶の画面の「おまかせ」で、選んでいる武器種のまだ持っていない（図鑑にない）武器ができる素材を、刃・柄・装飾に自動で置く。秘伝が作れるならそれを優先し、なければいちばんランクの高い新しい武器。道づくりの素材と珍しい素材はなるべく使わない。新しい武器が作れないときは、今の素材でいちばん強い物を置く。', 'auto']);
+MANUAL.push(['おまかせ', '鍛冶の画面の「おまかせ」で、選んでいる武器種の素材を刃・柄・装飾に自動で置く。下の4つのボタンで絞り込める：属性（おまかせ・7属性・属性なし）、ランク（〜以上／ちょうど）、こだわり（新しい武器・強い順／新しい武器・素材を節約／こだわらない・節約／こだわらない・強い順）、秘伝（含める・のぞく）。依頼カウンターの「おまかせで依頼に合う素材を置く」は、その依頼の形・弱点の属性・ランクで自動で絞り込む。道づくり・珍しい素材・ほしい物の素材はなるべく使わない。', 'auto']);
 // the same element and rank rules as resolve(), without the secret check
 function sysOf(type, b, g, d) {
   const pts = {};
@@ -6801,52 +6801,101 @@ function sysOf(type, b, g, d) {
   if (el === '光' || el === '闇') rank = Math.max(4, rank);
   return 's' + type + (el || '無') + rank;
 }
-function autoFill() {
-  const t = F.type;
+// what the player narrowed the choice down to
+const AF_MODES = [['new', '新しい武器・強い順'], ['newcheap', '新しい武器・素材を節約'], ['cheap', 'こだわらない・素材を節約'], ['strong', 'こだわらない・強い順']];
+function afState() {
+  const a = S.af && typeof S.af === 'object' ? S.af : {};
+  S.af = { el: ['any', '無'].concat(['火', '水', '風', '地', '雷', '光', '闇']).includes(a.el) ? a.el : 'any', rank: Math.max(0, Math.min(6, Math.floor(+a.rank || 0))), exact: !!a.exact, mode: AF_MODES.some(m => m[0] === a.mode) ? a.mode : 'new', secret: a.secret !== false };
+  return S.af;
+}
+// does a finished weapon fit what was asked
+function afFits(id, f) {
+  const w = W[id];
+  if (!w) return false;
+  if (f.el !== 'any' && (f.el === '無' ? !!w.el : w.el !== f.el)) return false;
+  if (f.rank && (f.exact ? w.r !== f.rank : w.r < f.rank)) return false;
+  if (!f.secret && w.kind === 'secret') return false;
+  if ((f.mode === 'new' || f.mode === 'newcheap') && S.dex[id]) return false;
+  return true;
+}
+function afFind(t, f) {
   const precious = m => !!(m.src || m.ra !== undefined || roadNeed(m) || (typeof wishReserved === 'function' && wishReserved(m)));
   const pool = (code, soft) => DATA.M.filter(m => have(m.id) > 0 && m.s.includes(code) && (soft || !precious(m)));
-  const secretFor = new Set(Object.values(W).filter(w => w.kind === 'secret' && w.t === t).map(w => w.b + '|' + w.d));
+  const secretFor = {};
+  Object.entries(W).forEach(([id, w]) => { if (w.kind === 'secret' && w.t === t) secretFor[w.b + '|' + w.d] = id; });
+  const cheap = f.mode === 'newcheap' || f.mode === 'cheap';
+  const enough = (set, m) => have(m.id) >= set.filter(x => x === m).length;
   const pick = soft => {
     const B_ = pool('b', soft), G_ = pool('g', soft), D_ = pool('d', soft);
-    const enough = (list, m) => have(m.id) >= list.filter(x => x === m).length;
-    // 1) a secret not yet made
-    for (const [id, w] of Object.entries(W)) {
-      if (w.kind !== 'secret' || w.t !== t || S.dex[id] || rareHidden(w)) continue;
+    let best = null;
+    const consider = (id, set) => {
+      if (!afFits(id, f) || !set.every(m => enough(set, m))) return;
+      const cost = set.reduce((s, m) => s + m.r, 0);
+      const fresh = S.dex[id] ? 0 : 1;
+      const fresher = f.mode === 'new' || f.mode === 'newcheap';
+      const sc = (fresher ? (W[id].kind === 'secret' && fresh ? 5e5 : 0) + fresh * 1e5 : fresh) + (cheap ? -cost * 100 - W[id].r * 10 : W[id].r * 1000 - cost);
+      if (!best || sc > best[0]) best = [sc, set];
+    };
+    // secrets: exact blade and ornament
+    if (f.secret) Object.entries(W).forEach(([id, w]) => {
+      if (w.kind !== 'secret' || w.t !== t || rareHidden(w)) return;
       const b = B_.find(m => m.id === w.b);
       const d = D_.find(m => m.id === w.d);
-      if (!b || !d) continue;
+      if (!b || !d) return;
       const g = G_.filter(m => enough([b, m, d], m)).sort((x, y) => x.r - y.r)[0];
-      if (g && enough([b, g, d], b) && enough([b, g, d], d)) return [b, g, d];
-    }
-    // 2) the highest new plain weapon; one material per element and rank keeps the search small
-    const rep = list => { const seen = {}; list.sort((x, y) => have(y.id) - have(x.id)).forEach(m => { const k = m.el + m.r; if (!seen[k]) seen[k] = m; }); return Object.values(seen); };
+      if (g) consider(id, [b, g, d]);
+    });
+    // plain weapons: one material per element and rank keeps the search small
+    const rep = list => { const seen = {}; list.slice().sort((x, y) => have(y.id) - have(x.id)).forEach(m => { const k = m.el + m.r; if (!seen[k]) seen[k] = m; }); return Object.values(seen); };
     const bs = rep(B_), gs_ = rep(G_), ds = rep(D_);
-    let best = null;
     for (const b of bs) for (const g of gs_) for (const d of ds) {
-      if (secretFor.has(b.id + '|' + d.id)) continue;
-      const id = sysOf(t, b, g, d);
-      if (!W[id] || S.dex[id] || ![b, g, d].every(m => enough([b, g, d], m))) continue;
-      const score = W[id].r * 100 - (b.r + g.r + d.r);
-      if (!best || score > best[0]) best = [score, [b, g, d]];
+      if (secretFor[b.id + '|' + d.id]) continue;
+      consider(sysOf(t, b, g, d), [b, g, d]);
     }
     return best && best[1];
   };
-  let got = pick(false) || pick(true);
-  let fresh_ = true;
+  return pick(false) || pick(true);
+}
+const afLabel = f => [f.el === 'any' ? '属性おまかせ' : f.el === '無' ? '属性なし' : f.el + '属性', f.rank ? RANKS[f.rank] + (f.exact ? 'ちょうど' : '以上') : 'ランクおまかせ', AF_MODES.find(m => m[0] === f.mode)[1], f.secret ? '' : '秘伝なし'].filter(Boolean).join('・');
+function autoFill(quiet) {
+  const f = afState();
+  const got = afFind(F.type, f);
   if (!got) {
-    fresh_ = false;
-    const B_ = pool('b', false), G_ = pool('g', false), D_ = pool('d', false);
-    const top = l => l.slice().sort((x, y) => y.r - x.r)[0];
-    if (B_.length && G_.length && D_.length) got = [top(B_), top(G_), top(D_)];
+    if (!quiet) tip('「' + afLabel(f) + '」に合う' + TNAME[F.type] + 'は、今の素材では作れないよ。条件をゆるめてみて');
+    return false;
   }
-  if (!got) { tip('素材が足りないよ。刃・柄・装飾に使える素材を集めよう'); return; }
   F.slots = [got[0].id, got[1].id, got[2].id, null];
   F.tr = ['', '', '', ''];
   F.pick = 3 < slotCount() ? 3 : 0;
   Sound.play('get');
   render();
   const res = resolve(F.type, F.slots.slice(0, slotCount()));
-  tip(fresh_ ? (res && W[res.id].kind === 'secret' ? '秘伝の気配！ 新しい武器の素材を置いたよ' : '新しい武器ができる素材を置いたよ') : 'この武器種で新しく作れる物はないみたい。いちばん強くなる素材を置いたよ');
+  if (!quiet) tip(res && W[res.id].kind === 'secret' && !S.dex[res.id] ? '秘伝の気配！ 素材を置いたよ' : res && !S.dex[res.id] ? '新しい武器ができる素材を置いたよ' : '条件に合う素材を置いたよ');
+  return true;
+}
+// the row of choices under the button
+function afRow() {
+  const f = afState();
+  const set = (k, v) => { S.af[k] = v; save(); render(); };
+  const els = [['any', 'おまかせ'], ['火', '火'], ['水', '水'], ['風', '風'], ['地', '地'], ['雷', '雷'], ['光', '光'], ['闇', '闇'], ['無', '属性なし']];
+  const ranks = [[0, 'おまかせ']].concat([1, 2, 3, 4, 5, 6].map(r => [r, RANKS[r] + '以上']), [1, 2, 3, 4, 5, 6].map(r => [r + 10, RANKS[r] + 'ちょうど']));
+  return '<div class="g4" style="margin-bottom:6px;gap:4px">' +
+    '<button class="small" ' + on(() => pickView('属性', els, f.el, v => set('el', v))) + '>属性<br><b>' + (f.el === 'any' ? 'おまかせ' : f.el === '無' ? 'なし' : f.el) + '</b></button>' +
+    '<button class="small" ' + on(() => pickView('ランク', ranks, f.rank ? f.rank + (f.exact ? 10 : 0) : 0, v => { S.af.rank = v % 10; S.af.exact = v > 10; save(); render(); })) + '>ランク<br><b>' + (f.rank ? RANKS[f.rank] + (f.exact ? '' : '〜') : 'おまかせ') + '</b></button>' +
+    '<button class="small" ' + on(() => pickView('こだわり', AF_MODES, f.mode, v => set('mode', v))) + '>こだわり<br><b>' + { new: '新・強', newcheap: '新・節約', cheap: '節約', strong: '強さ' }[f.mode] + '</b></button>' +
+    '<button class="small' + (f.secret ? ' on' : '') + '" ' + on(() => set('secret', !f.secret)) + '>秘伝<br><b>' + (f.secret ? '含める' : 'のぞく') + '</b></button></div>';
+}
+// from a request card: the client's shape, the element that beats the prey, the asked rank
+function afForOrder(id) {
+  const o = client(id).order;
+  const want = weakOf(o.el);
+  S.af = { el: want, rank: o.req, exact: false, mode: 'cheap', secret: true };
+  F.order = id;
+  const types = CL[id].types;
+  for (const t of types) { F.type = t; if (afFind(t, afState())) { go('forge'); autoFill(); return; } }
+  F.type = types[0];
+  go('forge');
+  tip('この依頼に合う武器は今の素材では作れないみたい。' + want + 'の素材を集めよう');
 }
 // ---------- ease of play: favourites, wish list, what to do next, notices, gathering everything, shortcuts, gear advice, the map of features, tidying ----------
 
@@ -7004,11 +7053,10 @@ function collectAll() {
 
 // ===== shortcuts in the workshop =====
 function quickForge() {
-  autoFill();
-  if (!canForge()) return;
+  if (!autoFill() || !canForge()) return;
   craft(null);
 }
-const forgeShortcuts = () => isOpen('auto') ? '<div class="g3" style="margin-bottom:6px"><button class="small" style="background:#d8f0ff" ' + on(quickForge) + '>おまかせで打つ</button><button class="small" ' + on(() => go('bag')) + '>装備</button>' + (window.G2_READY && isOpen('cook') ? '<button class="small" ' + on(() => go('cook')) + '>料理</button>' : '<button class="small" ' + on(() => go('wish')) + '>ほしい物</button>') + '</div>' : '';
+const forgeShortcuts = () => isOpen('auto') ? '<div class="card" style="padding:6px;background:#eef8ff"><div class="small" style="margin-bottom:4px"><b>おまかせ</b>（' + TNAME[F.type] + '・' + afLabel(afState()) + '）</div>' + afRow() + '<div class="g3"><button class="small" style="background:#d8f0ff" ' + on(() => autoFill()) + '>素材を置く</button><button class="small" style="background:var(--orange)" ' + on(quickForge) + '>置いて打つ</button><button class="small" ' + on(() => go('bag')) + '>装備</button></div></div>' : '';
 
 // ===== gear advice for the next lord =====
 function nextTarget() {
