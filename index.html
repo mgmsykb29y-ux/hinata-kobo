@@ -1048,13 +1048,13 @@ SCREENS.forge = () => {
     if (next !== undefined) F.pick = next;
     render();
   };
-  const tile = (m, t, n) => '<button class="tile" style="border-width:2px' + (t ? ';background:#f6e4ff' : '') + '" ' + on(choose(m.id, t)) + '>' + img(m.img, 36, 36, "", m.n) + '<span>' + (t ? '<b style="color:#8a2f9a">' + TRAITS[t].n + '</b><br>' : '') + m.n + '</span><span>' + elName(m.el) + '・' + m.r + '　×' + n + '</span>' + roadTag(m) + '</button>';
+  const tile = (m, t, n) => '<button class="tile" style="border-width:2px' + (t ? ';background:#f6e4ff' : '') + '" ' + on(choose(m.id, t)) + '>' + img(m.img, 36, 36, "", m.n) + '<span>' + (t ? '<b style="color:#8a2f9a">' + TRAITS[t].n + '</b><br>' : '') + m.n + '</span><span>' + elName(m.el) + '・' + m.r + '　×' + n + (!t && window.C2_READY ? qualMark(m.id) : '') + '</span>' + roadTag(m) + '</button>';
   const usable = DATA.M.filter(m => have(m.id) > 0 && m.s.includes(pickCode()));
   const list = narrow(usable.slice(), 'forge', READ_MAT).map(m => (have(m.id) > traitSum(m.id) ? tile(m, '', have(m.id) - traitSum(m.id)) : '') + Object.keys(TRAITS).filter(t => traitHave(m.id, t)).map(t => tile(m, t, traitHave(m.id, t))).join('')).join('');
   return head('鍛冶の設計図', 'home', '<button class="small" ' + on(() => go('dex', { tab: 'recipe' })) + '>手帳</button>') + (typeof forgeShortcuts === 'function' ? forgeShortcuts() : '') +
     orderBanner() + (isOpen('night') ? '<div class="card small" style="background:' + (isNight() ? '#e2dcff' : '#fff2b8') + '">' + (isNight() ? '☾ 月の鍛冶：付与効果が増えることがある。光と闇の秘伝は威力+10%' : '☀ 太陽の鍛冶：威力+5%（火属性は+10%）') + '</div>' : '') + '<div class="g6">' + types + '</div><div class="small">' + TNAME[F.type] + '：' + TYPES[F.type].d + '</div>' +
     '<div class="blue"><div style="display:flex;justify-content:center"><img src="' + p.shadow + '" alt="" style="width:104px;height:104px;' + (p.show ? '' : 'filter:brightness(0);opacity:.55') + '"></div>' +
-    '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + boardHtml() + '</div>' +
+    '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + (window.C2_READY ? qualRow() + duoRow() : '') + boardHtml() + '</div>' +
     '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
     '<div class="small">素材の袋（' + pickName() + 'に使える物。数字は素材ランク）</div>' + (window.M2_READY ? searchBox() : '') + filterBar(usable, 'forge', READ_MAT) + '<div class="g3">' + (list || (usable.length ? NONE_MATCH : '<div class="small">使える素材がないよ。冒険や町の商人で手に入れよう。</div>')) + '</div>' +
     ([...new Set(forgeTraits().filter(Boolean))].map(t => '<div class="card small" style="background:#f6e4ff"><b>' + TRAITS[t].n + '</b>：' + TRAITS[t].d + '</div>').join('')) +
@@ -1089,7 +1089,7 @@ function craft(score, cores = 0, grade) {
   let fail = false;
   const risk = [0, 0, 0.03, 0.08, 0.1, 0.12][res.rank];
   if (score === null) { great = Math.random() < (bonus.hammer ? 0.15 : 0.05) + 0.1 * np + h.great; fail = !great && Math.random() < risk + 0.06 * nr - h.great / 2; }
-  else if (grade !== undefined) { great = Math.random() < [0, 0.06, 0.3, 0.6, 1][grade] + 0.1 * np + h.great; fail = !great && grade === 0 && Math.random() < risk * 3 + 0.08 + 0.06 * nr - h.great / 2; }
+  else if (grade !== undefined) { great = Math.random() < [0, 0.06, 0.3, 0.6, 1, 1][grade] + 0.1 * np + h.great; fail = !great && grade === 0 && Math.random() < risk * 3 + 0.08 + 0.06 * nr - h.great / 2; }
   else { great = Math.random() < (score === 3 ? 0.7 + 0.1 * np : 0.06 * np) + h.great; fail = !great && score <= 1 && Math.random() < risk * 4 + (score === 0 ? 0.3 : 0.1) + 0.06 * nr - h.great / 2; }
   // the very first blade always comes out well
   if (!S.crafted) { great = true; fail = false; }
@@ -1108,7 +1108,10 @@ function craft(score, cores = 0, grade) {
   const sky = !isOpen('night') ? 0 : night ? (made.kind === 'secret' && ['光', '闇'].includes(made.el) ? 10 : 0) : made.el === '火' ? 10 : 5;
   const inst = { u: S.uid++, w: id, r: rank, fine, grown: false, wins: 0, bp: fail ? 0 : bonus.bp + sky + h.bp, night, fx: fail ? rollFx(rank) : quenchFx(boostFx(rollFx(rank), bonus), h), from: ids };
   if (!fail) curseForged(inst, ids);
-  if (!fail && grade !== undefined) { inst.gd = grade; inst.bp += [0, 0, 3, 6, 12][grade]; if (grade >= 3) { const q = inst.fx.findIndex(x => FX[x] && FX[x].q < 2); if (q >= 0) { const f = FX[inst.fx[q]]; inst.fx[q] = f.k + (f.q + 1); } } }
+  const lift = () => { const q = inst.fx.findIndex(x => FX[x] && FX[x].q < 2); if (q >= 0) { const f = FX[inst.fx[q]]; inst.fx[q] = f.k + (f.q + 1); } };
+  if (!fail && grade !== undefined) { inst.gd = grade; inst.bp += [0, 0, 3, 6, 12, 20][grade]; if (grade >= 3) lift(); if (grade >= 5) lift(); }
+  const fx3 = window.F3X; window.F3X = null;
+  if (!fail && fx3) { inst.bp += fx3.bp || 0; for (let k = 0; k < (fx3.lift || 0); k++) lift(); if (fx3.og) inst.og = 1; }
   let soulNew = false;
   if (window.G2_READY && isOpen('soul') && !fail && rank >= 4 && Math.random() < 0.04) { inst.soul = { p: rnd(Object.keys(SOULS)), lv: 0, n: 0 }; soulNew = true; }
   // striking the core: more power, and three cores lift one effect a step
@@ -1147,13 +1150,13 @@ function craft(score, cores = 0, grade) {
   const order = F.order && S.clients[F.order] && !S.clients[F.order].away ? F.order : null;
   const deliverable = order && judge(order, S.clients[order].order, inst).score >= 2;
   const title = fail ? '失敗…？ 珍品ができた' : w.kind === 'secret' ? '秘伝武器だ！！' : great ? '大成功！' : '完成！';
-  const gradeLine = !fail && grade !== undefined ? '<div class="small">打ち込み：<b style="font-size:16px">' + GRADES[grade] + '</b>' + (grade === 4 ? '　名工の印が刻まれた！' : '') + '</div>' : '';
+  const gradeLine = !fail && grade !== undefined ? '<div class="small">打ち込み：<b style="font-size:16px">' + GRADES[grade] + '</b>' + (grade === 5 ? '　弟子と極みに届いた！' : grade === 4 ? '　名工の印が刻まれた！' : '') + '</div>' : '';
   show('<div style="font-size:18px">' + title + '</div>' + gradeLine + '<div class="reveal" style="align-self:center">' + img(w.img, 156) + '</div><div style="font-size:18px">' + wname(inst) + '</div><div>' + badge(inst) + '　' + TNAME[w.t] + '・' + elName(w.el) + '　威力 ' + power(inst) + '</div>' + fxList(inst) + heatNote(h) + (moon ? '<div class="small">☾ 月の光で効果がひとつ増えた！</div>' : '') + (coreNote ? '<div class="small" style="color:#b0780a">★ ' + coreNote + '</div>' : '') + (typeof resoNote === 'string' ? resoNote : '') + (soulNew ? '<div class="card small" style="background:#ffeede">この武器に<b>魂が宿った</b>！（' + SOULS[inst.soul.p].n + '）<br>「' + SOULS[inst.soul.p].ask + '」</div>' : '') + (isNew && gain ? '<div class="small">図鑑に新しく登録！ 結晶 +' + gain + '</div>' : '') + (fail ? '<div class="small">でも、使い込むと何か起きるかも…</div>' : ''),
     (deliverable ? [[CL[order].n + 'に見せる', () => offer(order, inst.u), 'on']] : []).concat([['装備する', () => { equip(inst.u); render(); }, deliverable ? '' : 'on']], window.M2_READY && redoOk(inst) ? [['打ち直す（結晶1・あと1回）', () => redo(inst.u)]] : [], [['しまう', null]]));
 }
 const fuText = inst => inst.fu ? '<div class="small">継承' + inst.fu + '：威力+' + fuBonus(inst) + '%</div>' : '';
-const GRADES = ['可', '良', '優', '秀', '神業'];
-const gradeText = inst => inst.gd === undefined ? '' : '<div class="small">打ち込み：<b>' + GRADES[inst.gd] + '</b>' + (inst.gd === 4 ? '　<span class="badge" style="background:#b8860b">名工の印</span>' : '') + '</div>';
+const GRADES = ['可', '良', '優', '秀', '神業', '極み'];
+const gradeText = inst => inst.gd === undefined ? '' : '<div class="small">打ち込み：<b>' + GRADES[inst.gd] + '</b>' + (inst.gd >= 4 ? '　<span class="badge" style="background:' + (inst.gd === 5 ? '#8a2f9a' : '#b8860b') + '">' + (inst.gd === 5 ? '極みの印' : '名工の印') + '</span>' : '') + (inst.og ? '　<span class="badge" style="background:#c0392b">奥義</span>' : '') + '</div>';
 const bpText = inst => gradeText(inst) + (inst.bp ? '<div class="small">出来の良さ：威力+' + inst.bp + '%</div>' : '');
 const g2Text = inst => !window.G2_READY ? '' : soulText(inst) + (inst.el2 ? '<div class="small">染め込み：<b>' + inst.el2 + '</b>（攻撃ごとに ' + W[inst.w].el + '／' + inst.el2 + ' が入れ替わる）</div>' : '') + (inst.alt && W[inst.alt.w] ? '<div class="small">変形武器：もう一つの形は ' + img(W[inst.alt.w].img, 20) + W[inst.alt.w].n + '（' + TNAME[W[inst.alt.w].t] + '・' + (W[inst.alt.w].el || '無') + '）。戦闘中に持っているボタンをもう一度押すと変形</div>' : '') + (inst.gen > 1 ? '<div class="small">' + ['', '', '二', '三', '四', '五', '六', '七', '八', '九'][inst.gen] + '代目（威力+' + 5 * (inst.gen - 1) + '%）' + (inst.line && inst.line.length ? '<br>受け継いだ魂：' + inst.line.join(' → ') : '') + '</div>' : '');
 const fxList = inst => inst.rs ? relicText(inst) + fuText(inst) : (inst.sk ? legendText(inst) : '') + g2Text(inst) + curseText(inst) + historyText(inst) + fuText(inst) + trText(inst) + bpText(inst) + (inst.fx.length ? '<div class="card small" style="text-align:left">' + inst.fx.map(f => '<div class="between"><span>' + ['', '★', '★★'][FX[f].q] + FX[f].n + '</span><span>' + FX[f].t + '</span></div>').join('') + '</div>' : '<div class="small">付与効果なし</div>');
@@ -1317,13 +1320,14 @@ function collect() {
     S.disps[i] = null;
   });
   if (!Object.keys(got).length) return;
+  const qline = window.C2_READY ? qualRoll(got, 1) : '';
   S.crystal += stone;
   S.crystal += crystal;
   save();
   render();
   Sound.play('get');
   const bonus = [stone ? '結晶 +' + stone : '', crystal ? '結晶 +' + crystal : ''].filter(Boolean).join('、');
-  show('<div>採集係が持ち帰ったよ</div><div class="g3">' + gainText(got) + '</div>' + (bonus ? '<div><b>' + bonus + '</b></div>' : ''));
+  show('<div>採集係が持ち帰ったよ</div><div class="g3">' + gainText(got) + '</div>' + (bonus ? '<div><b>' + bonus + '</b></div>' : '') + (qline ? '<div class="small" style="color:#8a2f9a">' + qline + '</div>' : ''));
 }
 
 // ---------- explore ----------
@@ -1360,6 +1364,8 @@ function endRun(keep, title, then) {
   // adventure is the side dish now: everything gathered comes home half again as much
   const more = R.dun || R.dream ? 1 : 1.5;
   Object.entries(R.bag).forEach(([id, n]) => { const k = Math.floor(n * keep * more + (more > 1 ? Math.random() : 0)); if (k) { got[id] = k; addMat(id, k); } });
+  const qline = window.C2_READY && !R.dun ? qualRoll(got, stage) : '';
+  if (qline) setTimeout(() => tip(qline), 900);
   let herbs = '';
   Object.entries(R.herbs).forEach(([h, n]) => { const k = keep === 1 ? n : Math.floor(n * keep); if (k) { S.herbs[h] += k; herbs += HERBS[h].n + '×' + k + '　'; } });
   const gold = Math.floor(R.gold * keep);
@@ -4906,7 +4912,7 @@ const GOALS = [
   { t: '秘伝武器を5本見つけよう', how: '図鑑のヒントを手がかりに', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 5) }
 ];
 // the underground palace is only for those who have finished everything, even in older saves
-function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
+function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart', 'qual', 'ougi', 'duo'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
 // ids stay with their goals when new ones are put between them
 let n_ = 0;
 GOALS.forEach(g => { if (!g.id) g.id = 'g' + (++n_); });
@@ -6156,7 +6162,8 @@ const g2 = () => {
 function fixWeaponExtra(i) {
   const out = {};
   if (i.fav) out.fav = 1;
-  if (+i.gd >= 0 && +i.gd <= 4) out.gd = Math.floor(+i.gd);
+  if (+i.gd >= 0 && +i.gd <= 5) out.gd = Math.floor(+i.gd);
+  if (i.og) out.og = 1;
   if (i.box) out.box = 1;
   if (+i.sharp > 0) out.sharp = Math.min(10, Math.floor(+i.sharp));
   if (typeof i.mei === 'string' && i.mei.trim()) out.mei = i.mei.replace(/[<>&"'`]/g, '').slice(0, 8);
@@ -7120,7 +7127,7 @@ function recommendGear() {
 
 // ===== the map of features =====
 const WHERE = {
-  bench: '鍛冶の画面の下', mart: 'よろず屋',
+  bench: '鍛冶の画面の下', mart: 'よろず屋', qual: '冒険・採集係（鍛冶の画面で使う）', ougi: '叩いて打つの4段目', duo: '鍛冶の画面（相方の切り替え）',
   armor: '工房の防具の台', fuel: '鍛冶の燃料の枠', quench: '鍛冶の焼き入れの枠', evo: '継承の祠の「進化」タブ', tengai: '鍛冶の画面の天の炉', dungeon: '町の地下宮', tales: '依頼カウンター', memory: '鍛冶の画面の下', rival: '依頼カウンター',
   dream: '地図の下', core: '叩いて打つ', dummy: '鍛冶の画面の下', cook: '調合小屋', ring: '防具の台の「盾・指輪」', dye: '組み替えの台（鍛冶の画面の下）', shield: '防具の台の「盾・指輪」', soul: '継承の祠の「宿り」タブ', set: '防具の台', morph: '組み替えの台', heir: '継承の祠の「襲名」タブ',
   auto: '鍛冶の画面', search: '素材の一覧と鍛冶の素材袋', box: '武器の詳しい画面・装備の倉庫タブ', redo: '打ち上がった直後', sharp: '組み替えの台の「研ぐ」', mei: '組み替えの台の「銘」', reso: '鍛冶の画面の下の相性の手帳', horde: '冒険中', wxf: '冒険中', appr: '鍛冶の画面の下の弟子の部屋', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
@@ -7541,7 +7548,8 @@ function hammer() {
   const res = preview().res;
   const rank = Math.min(6, res.rank || 1);
   const easy = (S.fac.anvil ? 1 : 0) + (currentBonus().hammer ? 1 : 0) - trCount(forgeTraits(), 'rough');
-  Object.assign(F3, { st: 1, rank, easy, s1: 0, s2: 0, s3: 0, cores: 0, p: preview() });
+  Object.assign(F3, { st: 1, rank, easy, s1: 0, s2: 0, s3: 0, s4: -1, cores: 0, extra: 0, xhit: 0, p: preview() });
+  if (window.C2_READY) c2Start();
   f3Heat();
 }
 function f3Cancel() { f3Stop(); closeModal(); }
@@ -7552,7 +7560,7 @@ function f3Heat() {
   const z0 = 58;
   const ticks = 110;
   let t = 0, heatV = 10, inZone = 0, held = false, n = 0;
-  show('<div style="font-size:17px">①火入れ <span class="small">（1/3）</span></div><div class="small">長押しで温度が上がる。針を<b style="color:#c0392b">赤い帯</b>の中に保とう</div>' +
+  show('<div style="font-size:17px">①火入れ <span class="small">（1/' + (F3.n || 3) + '）</span></div><div class="small">長押しで温度が上がる。針を<b style="color:#c0392b">赤い帯</b>の中に保とう</div>' +
     '<div style="position:relative;height:34px;border:3px solid var(--ink);border-radius:8px;background:linear-gradient(90deg,#3a4a6a,#a0522d 45%,#ff8c00 70%,#fff6c8);overflow:hidden">' +
     '<span style="position:absolute;top:0;bottom:0;left:' + z0 + '%;width:' + zw + '%;background:rgba(220,30,30,.55);border-left:2px solid #fff;border-right:2px solid #fff"></span>' +
     '<span id="f3n" style="position:absolute;top:-2px;bottom:-2px;width:6px;background:var(--ink);left:10%"></span></div>' +
@@ -7586,28 +7594,31 @@ function f3Strike() {
   const total = Math.min(8, 4 + F3.rank);
   const life = Math.max(560, 1050 - F3.rank * 70 + F3.easy * 140);
   const coreOn = isOpen('core');
+  const kinds = Array(total).fill('n').concat(Array(F3.extra || 0).fill('x')).sort(() => Math.random() - 0.5);
+  const all = kinds.length;
   let made = 0, hit = 0, cores = 0, golds = 0;
-  show('<div style="font-size:17px">②打ち込み <span class="small">（2/3）</span></div><div class="small">刃に光る点が出る。消える前にたたこう' + (coreOn ? '。<b style="color:#b8860b">金の点</b>は芯（威力が大きく上がる）' : '') + '</div>' +
+  show('<div style="font-size:17px">②打ち込み <span class="small">（2/' + (F3.n || 3) + '）</span></div><div class="small">刃に光る点が出る。消える前にたたこう' + (coreOn ? '。<b style="color:#b8860b">金の点</b>は芯（威力が大きく上がる）' : '') + '</div>' +
     '<div id="f3b" style="position:relative;height:190px;border:3px solid var(--ink);border-radius:10px;background:#2b2320;overflow:hidden;touch-action:none">' +
     '<img src="' + F3.p.shadow + '" alt="" style="position:absolute;left:50%;top:50%;width:170px;height:170px;transform:translate(-50%,-50%);opacity:.35;filter:brightness(1.6)"></div>' +
-    '<div class="small" id="f3c">0 / ' + total + '</div>', [['やめる', f3Cancel]]);
+    (F3.extra ? '<div class="small"><b style="color:#2a7fd0">青い点</b>は弟子の手。全部たたくと「極み」を狙える</div>' : '') + '<div class="small" id="f3c">0 / ' + all + '</div>', [['やめる', f3Cancel]]);
   const board = $('#f3b');
   const spawn = () => {
     if (!f3Open() || !board) { f3Stop(); return; }
-    if (made >= total) { f3Stop(); F3.s2 = hit / total; F3.cores = cores; setTimeout(f3Quench, 250); return; }
+    if (made >= all) { f3Stop(); F3.s2 = hit / total; F3.cores = cores; setTimeout(f3Quench, 250); return; }
+    const blue = kinds[made] === 'x';
     made++;
-    const gold = coreOn && golds < 3 && Math.random() < 0.35;
+    const gold = !blue && coreOn && golds < 3 && Math.random() < 0.35;
     if (gold) golds++;
     const d = document.createElement('button');
     const sz = gold ? 40 : 46;
-    d.style.cssText = 'position:absolute;width:' + sz + 'px;height:' + sz + 'px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px ' + (gold ? '#ffd700' : '#ff7a2a') + ';background:' + (gold ? '#ffd700' : '#ff9a4a') + ';left:calc(' + (8 + Math.random() * 76) + '% - ' + sz / 2 + 'px);top:' + (16 + Math.random() * 120) + 'px;transition:transform .1s';
+    d.style.cssText = 'position:absolute;width:' + sz + 'px;height:' + sz + 'px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px ' + (blue ? '#5ab0ff' : gold ? '#ffd700' : '#ff7a2a') + ';background:' + (blue ? '#7fc1ff' : gold ? '#ffd700' : '#ff9a4a') + ';left:calc(' + (8 + Math.random() * 76) + '% - ' + sz / 2 + 'px);top:' + (16 + Math.random() * 120) + 'px;transition:transform .1s';
     let done = false;
-    const next = () => { const c = $('#f3c'); if (c) c.textContent = made + ' / ' + total; setTimeout(spawn, 140); };
+    const next = () => { const c = $('#f3c'); if (c) c.textContent = made + ' / ' + all; setTimeout(spawn, 140); };
     d.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (done) return;
       done = true;
-      hit++;
+      if (blue) F3.xhit++; else hit++;
       if (gold) { cores++; Sound.play('great'); } else Sound.play('clang');
       d.style.transform = 'scale(1.5)';
       d.style.opacity = '0';
@@ -7626,7 +7637,7 @@ function f3Quench() {
   const width = Math.max(8, 22 - F3.rank * 2.5 + F3.easy * 6);
   let pos = 0, dir = 1;
   const speed = 1.4 + Math.min(4, F3.rank) * 0.25;
-  show('<div style="font-size:17px">③焼き入れ <span class="small">（3/3）</span></div><div class="small">針が<b style="color:#1e6fb0">青い帯</b>に来た瞬間に水へ</div>' +
+  show('<div style="font-size:17px">③焼き入れ <span class="small">（3/' + (F3.n || 3) + '）</span></div><div class="small">針が<b style="color:#1e6fb0">青い帯</b>に来た瞬間に水へ</div>' +
     '<div style="position:relative;height:34px;border:3px solid var(--ink);border-radius:8px;background:#f1dcc0;overflow:hidden"><span style="position:absolute;top:0;bottom:0;left:' + (50 - width / 2) + '%;width:' + width + '%;background:#7fc1ff"></span>' +
     '<span id="f3q" style="position:absolute;top:-2px;bottom:-2px;width:6px;background:var(--ink);left:0"></span></div>' +
     '<button id="f3w" style="height:80px;font-size:20px;background:#cfe6ff">じゅっ！（水に入れる）</button>', []);
@@ -7637,7 +7648,7 @@ function f3Quench() {
     const off = Math.abs(pos - 50);
     F3.s3 = off <= width / 2 + 0.8 ? 1 : off <= width ? 0.5 : 0;
     Sound.play(F3.s3 === 1 ? 'great' : F3.s3 ? 'clang' : 'miss');
-    f3Finish();
+    if (window.C2_READY && ougiOn()) f3Ougi(); else f3Finish();
   });
   hammerTimer = F3T = setInterval(() => {
     if (!f3Open()) { f3Stop(); return; }
@@ -7655,6 +7666,7 @@ function f3Finish() {
   closeModal();
   S.gradeBest = Math.max(+S.gradeBest || 0, g);
   if (g === 4) S.godHands = (+S.godHands || 0) + 1;
+  if (window.C2_READY) { const x = c2Finish(g, sc); craft([1, 2, 3, 3, 3, 3][x.g], F3.cores, x.g); return; }
   craft([1, 2, 3, 3, 3][g], F3.cores, g);
 }
 MANUAL.push(['打ち込みの3段', '「叩いて打つ」で3つの段に挑む。①火入れ：長押しで温度を赤い帯に保つ。②打ち込み：刃に光る点を消える前にたたく（金の点は芯）。③焼き入れ：針が青い帯に来た瞬間に水へ。出来栄えは 可・良・優・秀・神業 の5段階。良いほど威力が上がり、大成功しやすく、秀以上は付与効果が1つ強まる。神業には「名工の印」が刻まれる。「省略して打つ」はいつも「良」。', 'forge']);
@@ -7766,6 +7778,151 @@ function surveySend() {
     [['コピーする', () => { if (navigator.clipboard) navigator.clipboard.writeText(text).then(copied, () => {}); }, 'on'], ['とじる', null]]);
 }
 window.C1_READY = 1;
+
+// ===== 素材の目利き: some gathered pieces come home 上 or 極, and they make the forging easier =====
+OPENERS.push({ key: 'qual', ready: () => S.bosses[1] > 0 });
+UNL.qual = ['素材の目利き', '冒険や採集係が、ときどき<b>上質</b>な素材を持ち帰るようになったよ。<br><b>上</b>と<b>極</b>の素材で「叩いて打つ」と、火入れと焼き入れの帯が広がり、出来栄えも少し良くなる。'];
+MANUAL.push(['素材の目利き', '冒険・採集係でまれに「上」（約8%）「極」（約1.5%）の素材が手に入る。鍛冶の画面で上質な素材を使うと、打ち込みの帯が広がり、点数も上がる（上＋3%、極＋6%）。使うかどうかは鍛冶の画面で切り替えられる。素材棚で買えるのは並だけ。', 'qual']);
+const QNAME = { 1: '上', 2: '極' };
+const qualKind = m => m && ['ore', 'mon', 'wood', 'chest'].includes(m.node) && /[bgdc]/.test(m.s);
+function qOf(id) {
+  if (!S.qual || typeof S.qual !== 'object') S.qual = {};
+  const q = S.qual[id];
+  if (!q) return { 1: 0, 2: 0 };
+  let a = Math.max(0, Math.floor(+q[1] || 0)), b = Math.max(0, Math.floor(+q[2] || 0));
+  const h = have(id);
+  if (b > h) b = h;
+  if (a + b > h) a = h - b;
+  if (!a && !b) delete S.qual[id]; else S.qual[id] = { 1: a, 2: b };
+  return { 1: a, 2: b };
+}
+function qAdd(id, k, n) { const q = qOf(id); q[k] += n; S.qual[id] = q; }
+// called with what just came home; returns a line to show
+function qualRoll(got, deep) {
+  if (!isOpen('qual')) return '';
+  const out = [];
+  Object.entries(got).forEach(([id, n]) => {
+    if (!qualKind(M[id])) return;
+    let a = 0, b = 0;
+    for (let k = 0; k < n; k++) { const r = Math.random(); if (r < 0.015 + (deep || 0) * 0.003) b++; else if (r < 0.095 + (deep || 0) * 0.006) a++; }
+    if (b) { qAdd(id, 2, b); out.push(M[id].n + ' 極×' + b); }
+    if (a) { qAdd(id, 1, a); out.push(M[id].n + ' 上×' + a); }
+  });
+  return out.length ? '上質な素材：' + out.join('・') : '';
+}
+const qualMark = id => { if (!isOpen('qual')) return ''; const q = qOf(id); return (q[2] ? '<b style="color:#8a2f9a">極' + q[2] + '</b>' : '') + (q[1] ? '<b style="color:#1e6fb0">上' + q[1] + '</b>' : ''); };
+// which quality pieces this forging would use: the best ones first
+function qUse() {
+  const res = { up: 0, top: 0, take: {} };
+  if (!isOpen('qual') || F.noQ) return res;
+  const cnt = {};
+  F.slots.slice(0, slotCount()).filter(Boolean).forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
+  Object.entries(cnt).forEach(([id, k]) => {
+    const q = qOf(id);
+    const b = Math.min(k, q[2]);
+    const a = Math.min(k - b, q[1]);
+    if (a || b) { res.take[id] = { 1: a, 2: b }; res.up += a; res.top += b; }
+  });
+  return res;
+}
+const qualRow = () => {
+  if (!isOpen('qual')) return '';
+  const u = qUse();
+  const any = F.slots.slice(0, slotCount()).some(id => id && (qOf(id)[1] || qOf(id)[2]));
+  if (!any) return '';
+  return '<button class="card between small" style="width:100%;margin-top:6px;background:' + (F.noQ ? '#eee' : '#efe6ff') + '" ' + on(() => { F.noQ = !F.noQ; render(); }) + '><span>上質な素材：' + (F.noQ ? '使わない' : '上×' + u.up + '　極×' + u.top) + '</span><span>' + (F.noQ ? '使う' : '使わない') + 'にする</span></button>';
+};
+
+// ===== 形ごとの奥義: three 神業 with one shape opens a fourth stage for it =====
+OPENERS.push({ key: 'ougi', ready: () => unlocked(3) });
+UNL.ougi = ['形ごとの奥義', 'ひとつの武器種で<b>神業を3回</b>出すと、その形だけの<b>奥義</b>が身につくよ。<br>奥義を覚えた形は、打ち込みに<b>4段目</b>が増える。うまく決まると威力がさらに上がり、付与効果も強まる。'];
+MANUAL.push(['形ごとの奥義', '武器種ごとに神業を3回出すと、その形の奥義を覚える。叩いて打つと4段目「奥義」が出る：縮む輪が白い円に重なった瞬間にたたく（形ごとに回数と速さがちがう）。8割以上の精度で成功、威力+5%と付与効果が1つ強まり、「奥義」の印がつく。', 'ougi']);
+// name, taps, ms per ring
+const OUGI = [['二重刃', 2, 1300], ['重ね打ち', 3, 1600], ['折り返し', 4, 950], ['穂先の鍛え', 2, 1000], ['刃付け', 3, 1250], ['地鳴り打ち', 3, 1700], ['弦張り', 2, 1150], ['魔力込め', 3, 1400], ['対の調律', 4, 1150], ['反り入れ', 3, 1300], ['研ぎ澄まし', 4, 900], ['綴じ込み', 3, 1450]];
+const OUGI_NEED = 3;
+const ougiMap = () => (S.ougi && typeof S.ougi === 'object' ? S.ougi : (S.ougi = {}));
+const ougiOn = () => isOpen('ougi') && (+ougiMap()[F.type] || 0) >= OUGI_NEED;
+function f3Ougi() {
+  f3Stop();
+  if (!f3Open()) return;
+  const [name, taps, ms] = OUGI[F.type] || OUGI[0];
+  const acc = [];
+  const target = 38;
+  let r = 100, t0 = performance.now();
+  show('<div style="font-size:17px">④奥義「' + name + '」 <span class="small">（4/4）</span></div><div class="small">縮む輪が<b>白い円</b>に重なった瞬間にたたく（' + taps + '回）</div>' +
+    '<div id="f4b" style="position:relative;height:210px;border:3px solid var(--ink);border-radius:10px;background:#2b2320;overflow:hidden;touch-action:none">' +
+    '<span style="position:absolute;left:50%;top:50%;width:' + target * 2 + 'px;height:' + target * 2 + 'px;margin:-' + target + 'px 0 0 -' + target + 'px;border:4px solid #fff;border-radius:50%"></span>' +
+    '<span id="f4r" style="position:absolute;left:50%;top:50%;border:5px solid #ff9a4a;border-radius:50%;box-shadow:0 0 12px #ff7a2a"></span></div>' +
+    '<div class="small" id="f4c">0 / ' + taps + '</div>', []);
+  const draw = () => { const e = $('#f4r'); if (e) { e.style.width = e.style.height = r * 2 + 'px'; e.style.margin = '-' + r + 'px 0 0 -' + r + 'px'; } };
+  const next = () => {
+    const c = $('#f4c'); if (c) c.textContent = acc.length + ' / ' + taps;
+    if (acc.length >= taps) { f3Stop(); F3.s4 = acc.reduce((a, b) => a + b, 0) / taps; setTimeout(f3Finish, 200); return; }
+    r = 100; t0 = performance.now();
+  };
+  $('#f4b').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!F3T) return;
+    const a = Math.max(0, 1 - Math.abs(r - target) / 22);
+    acc.push(a);
+    Sound.play(a >= 0.8 ? 'great' : a > 0.3 ? 'clang' : 'miss');
+    next();
+  });
+  F3T = setInterval(() => {
+    if (!f3Open()) { f3Stop(); return; }
+    r = Math.max(0, 100 * (1 - (performance.now() - t0) / ms));
+    draw();
+    if (r <= 0) { acc.push(0); Sound.play('miss'); next(); }
+  }, 16);
+}
+
+// ===== 合わせ打ち: an apprentice strikes beside you; catch every blue point and reach 極み =====
+OPENERS.push({ key: 'duo', ready: () => isOpen('appr') && appr().list.length > 0 });
+UNL.duo = ['合わせ打ち', '弟子と<b>一緒に打てる</b>ようになったよ。鍛冶の画面で相方を選ぶと、打ち込みに<b>青い点</b>（弟子の手）が増える。<br>青い点を全部たたいて<b>神業</b>を出すと、その上の<b>極み</b>に届く。弟子の腕も上がるよ。'];
+MANUAL.push(['合わせ打ち', '鍛冶の画面で相方の弟子を選ぶ。打ち込みに青い点が2〜4個増え（弟子の腕で増える）、全部たたいて神業なら「極み」（威力+20%、付与効果が2つ強まる、極みの印）。合わせ打ちのたびに弟子に経験が入る。省略して打つときは使われない。', 'duo']);
+const duoList = () => isOpen('duo') ? appr().list : [];
+const duoMate = () => { const l = duoList(); return F.duo >= 0 && F.duo < l.length ? l[F.duo] : null; };
+const duoRow = () => {
+  const l = duoList();
+  if (!l.length) return '';
+  const m = duoMate();
+  return '<button class="card between small" style="width:100%;margin-top:6px;background:' + (m ? '#dcecff' : '#eee') + '" ' + on(() => { F.duo = (F.duo === undefined || F.duo < 0 ? 0 : F.duo + 1); if (F.duo >= l.length) F.duo = -1; render(); }) + '><span>合わせ打ち：' + (m ? '<b>' + m.n + '</b>（' + (m.staff ? '職人' : 'Lv' + m.lv) + '）' : 'ひとりで打つ') + '</span><span>切り替え</span></button>';
+};
+
+// ===== hooks into 打ち込みの3段 =====
+function c2Start() {
+  const u = qUse();
+  F3.qu = u;
+  F3.easy += u.up * 0.5 + u.top;
+  const m = duoMate();
+  F3.mate = m;
+  F3.extra = m ? 2 + Math.min(2, Math.floor((m.staff ? 10 : m.lv) / 4)) : 0;
+  F3.n = ougiOn() ? 4 : 3;
+}
+function c2Finish(g, sc) {
+  const u = F3.qu || { up: 0, top: 0, take: {} };
+  let s = sc + u.up * 0.03 + u.top * 0.06;
+  let og = false;
+  if (F3.s4 >= 0) { s = s * 0.88 + F3.s4 * 0.12; og = F3.s4 >= 0.8; }
+  g = f3Grade(s);
+  if (g === 4 && F3.mate && F3.extra && F3.xhit >= F3.extra) g = 5;
+  Object.entries(u.take).forEach(([id, q]) => { const o = qOf(id); o[1] -= q[1]; o[2] -= q[2]; S.qual[id] = o; });
+  if (F3.mate && !F3.mate.staff) {
+    const x = F3.mate;
+    x.xp = (x.xp || 0) + (g >= 4 ? 2 : 1);
+    if (x.lv < 10 && x.xp >= 3 * (x.lv + 1)) { x.xp = 0; x.lv++; setTimeout(() => tip(x.n + 'の腕が上がった（Lv' + x.lv + '）'), 1200); }
+  }
+  if (g >= 4 && isOpen('ougi')) {
+    const om = ougiMap();
+    const before = +om[F.type] || 0;
+    om[F.type] = Math.min(99, before + 1);
+    if (before < OUGI_NEED && om[F.type] >= OUGI_NEED) setTimeout(() => tip(TNAME[F.type] + 'の奥義「' + OUGI[F.type][0] + '」を覚えた！ 次から4段目が出る'), 1500);
+  }
+  window.F3X = og ? { bp: 5, lift: 1, og: 1 } : null;
+  S.gradeBest = Math.max(+S.gradeBest || 0, g);
+  return { g };
+}
+window.C2_READY = 1;
 render();
 checkGoals();
 initCloud();
