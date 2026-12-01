@@ -39,6 +39,22 @@ button:focus-visible{outline:3px solid #2b55a5;outline-offset:2px}
 .g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .g6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.tile.rr1,.eqc.rr1{background:#ebe6dc}
+.tile.rr2,.eqc.rr2{background:#e2e9f2;border-color:#4d6a8c}
+.tile.rr3,.eqc.rr3{background:#dcf1dc;border-color:#23724a}
+.tile.rr4,.eqc.rr4{background:#d9e6ff;border-color:#2b55a5}
+.tile.rr5,.eqc.rr5{background:#eadcff;border-color:#7a3fb0}
+.tile.rr6,.eqc.rr6{background:linear-gradient(135deg,#fff0b0,#ffd27a 55%,#fff6d0);border-color:#9a560a}
+.tile.rr7,.eqc.rr7{background:linear-gradient(135deg,#d8fff4,#bfe8ff 50%,#f0e0ff);border-color:#1f6f9a}
+.tile.on,.eqc.on{box-shadow:0 0 0 3px #ffb23e inset}
+.rc1{border-left:7px solid #9a9094}.rc2{border-left:7px solid #4d6a8c}.rc3{border-left:7px solid #23724a}.rc4{border-left:7px solid #2b55a5}.rc5{border-left:7px solid #7a3fb0}.rc6{border-left:7px solid #c98a1a}.rc7{border-left:7px solid #1f6f9a}
+.rsp,.rlg{position:relative;overflow:hidden}
+.rsp::after,.rlg::after{content:'✦';position:absolute;top:1px;right:3px;font-size:11px;color:#fff;text-shadow:0 0 3px #ffd23e,0 0 6px #ffb23e;animation:twk 1.6s ease-in-out infinite;pointer-events:none}
+.rlg::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 45%,transparent 60%);background-size:250% 100%;animation:shine 2.4s linear infinite;pointer-events:none}
+.rlg{border-color:#c2185b!important;background:linear-gradient(135deg,#ffe0f0,#fff2b8 40%,#d8f4ff 75%,#f0e0ff)!important}
+@keyframes twk{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes shine{0%{background-position:150% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.rsp::after,.rlg::before{animation:none}}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;font-size:11px;padding:4px 2px;line-height:1.35}
 .on{background:var(--gold)}
 .badge{display:inline-block;color:#fff;border-radius:8px;padding:0 7px;font-size:11px}
@@ -925,12 +941,14 @@ function render() {
   Sound.music(screen === 'battle' || (home && R && R.ar && (R.ar.sec > SECTIONS || R.ar.room)) ? (isBoss ? 'boss' : 'battle') : screen === 'map' || screen === 'dive' || (home && R && !R.rematch) ? 'field' : 'home');
   $('#sheet').style.display = home ? 'none' : 'block';
   app.innerHTML = home ? '' : SCREENS[screen]();
+  if (!home && typeof rarDecorate === 'function') rarDecorate(app);
   if (home) worldEnter();
   if (AFTER[screen]) AFTER[screen]();
 }
 function show(html, buttons = [['とじる', null]]) {
   const btns = buttons.map(([label, fn, cls]) => '<button class="' + (cls || '') + '" ' + on(() => { closeModal(); if (fn) fn(); }) + '>' + label + '</button>').join('');
   modal.firstElementChild.innerHTML = html + '<div style="display:flex;flex-direction:column;gap:8px">' + btns + '</div>';
+  if (typeof rarDecorate === 'function') rarDecorate(modal);
   modal.classList.add('show');
 }
 function closeModal() { modal.classList.remove('show'); }
@@ -2344,7 +2362,7 @@ cv.addEventListener('pointerup', e => {
   P.path = q ? route(q.sx, q.sy) : route(x, y);
 });
 $('#move').onclick = () => { Sound.play('tap'); openMove(); };
-const TABS = [['カバン', () => go('bag', { tab: 'item' })], ['調合帳', () => go('brew', { at: 'book' })], ['図鑑', () => go('dex')], ['依頼', () => go('clients')], ['説明書', () => go('manual')], ['設定', () => go('settings')]];
+const TABS = [['カバン', () => go('bag')], ['調合帳', () => go('brew', { at: 'book' })], ['図鑑', () => go('dex')], ['依頼', () => go('clients')], ['説明書', () => go('manual')], ['設定', () => go('settings')]];
 $('#tabs').innerHTML = TABS.map(([n], i) => '<button data-t="' + i + '">' + n + '</button>').join('');
 $('#tabs').querySelectorAll('button').forEach(b => { b.onclick = () => { Sound.play('tap'); TABS[+b.dataset.t][1](); }; });
 
@@ -6716,6 +6734,41 @@ function heroGear(x, y, dir, front) {
   const sFront = dir === 'down';
   if (front === wFront) draw(H.w, dir === 'left' ? -13 : dir === 'up' ? -12 : 2, -18, 11, dir === 'left');
   if (front === sFront) draw(H.s, dir === 'down' ? -11 : dir === 'up' ? 3 : dir === 'left' ? 0 : -8, -13, 8, false);
+}
+// ---------- rarity at a glance: tile backgrounds by rank, sparkle for the special ones ----------
+let RAR = null;
+function rarMap() {
+  if (RAR) return RAR;
+  RAR = {};
+  DATA.M.forEach(m => { RAR[m.img] = { r: m.r, sp: !!(m.src || m.ra !== undefined || m.sky || m.dun !== undefined) }; });
+  Object.values(W).forEach(w => { RAR[w.img] = { r: w.kind === 'junk' ? 1 : w.kind === 'tengai' ? 7 : w.r, sp: ['secret', 'relic'].includes(w.kind), lg: ['legend', 'tengai', 'story'].includes(w.kind) }; });
+  Object.values(ARM).forEach(a => { RAR[a.img] = { r: a.r }; });
+  const IR = { heal: 1, heal2: 3 };
+  Object.entries(ITEMS).forEach(([k, v]) => { if (ART.icon[v.icon]) RAR[ART.icon[v.icon]] = { r: IR[k] || (v.open ? 4 : 2) }; });
+  if (window.G2_READY) {
+    Object.values(RINGS).forEach(r => { RAR[ART.icon[r.icon]] = { r: r.r, sp: true }; });
+    Object.values(MEALS).forEach(m => { RAR[ART.icon[m.icon]] = { r: 3 }; });
+  }
+  return RAR;
+}
+function rarDecorate(root) {
+  if (!root) return;
+  const map = rarMap();
+  root.querySelectorAll('.tile, .eqc').forEach(t => {
+    const im = t.querySelector('img');
+    const x = im && map[im.getAttribute('src')];
+    if (!x) return;
+    t.classList.add('rr' + Math.max(1, Math.min(7, x.r || 1)));
+    if (x.lg) t.classList.add('rlg');
+    else if (x.sp) t.classList.add('rsp');
+  });
+  // rows for brewed items: a coloured edge and a tinted icon frame
+  root.querySelectorAll('.card').forEach(c => {
+    const im = c.querySelector(':scope > img, :scope > div > img');
+    const x = im && map[im.getAttribute('src')];
+    if (!x || c.querySelector('.tile, .eqc')) return;
+    c.classList.add('rc' + Math.max(1, Math.min(7, x.r || 1)));
+  });
 }
 render();
 checkGoals();
