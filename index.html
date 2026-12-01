@@ -5654,7 +5654,15 @@ async function saveFile(code) {
 }
 
 // on its own web address the game keeps a copy of itself, so it opens without a connection
-if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try { navigator.serviceWorker.register('sw.js'); } catch (e) { /* not available */ } }
+// on the published site: keep a copy for offline play, and when a newer version takes over, reload once so it shows at once
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) {
+  try {
+    const had = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; save(); location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  } catch (e) { /* not available */ }
+}
 // ---------- each place's own little story: three requests from someone who lives there ----------
 // ask: mat = bring materials / hunt = beat foes there / arm = hand over a weapon of an element and rarity
 const TALES = {
