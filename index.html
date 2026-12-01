@@ -101,6 +101,7 @@ img{image-rendering:pixelated}
 .hs b{position:absolute;right:1px;bottom:-2px;font-size:11px;font-weight:400;text-shadow:0 0 2px #fff,0 0 2px #fff}
 #tabs{display:grid;grid-template-columns:repeat(6,1fr);background:#fff8e4;border-top:3px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
 #tabs button{border:0;border-radius:0;box-shadow:none;background:transparent;font-size:11px;min-height:42px;padding:2px 0;border-right:1px solid #d9b779}
+#tip.inarena{top:44px;width:80%;font-size:11px;padding:4px 8px;opacity:.93}
 #tip{z-index:15;position:absolute;left:50%;top:8px;transform:translateX(-50%);width:92%;pointer-events:none;display:none;background:#fff8e4;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;font-size:12px;text-align:center;z-index:4}
 .hs{min-height:0;padding:0;box-shadow:none}
 #pad div.on{background:var(--gold)}
@@ -1000,7 +1001,8 @@ function preview() {
   if (!res) return { res: null, name: '素材を3つ入れてね', sub: '刃・柄・装飾が必要', shadow: W['s' + F.type + '無1'].img, show: false };
   const w = W[res.id];
   const known = S.dex[res.id];
-  return { res, name: known ? w.n : '？？？の' + TNAME[F.type], sub: elName(res.el) + '属性・' + RANKS[res.rank] + (w.kind === 'secret' && !known ? '・秘伝の気配！' : ''), shadow: w.img, show: !!known };
+  const up = (w.kind === 'sys' && res.rank < 3) || (w.kind === 'plain' && res.rank < 2);
+  return { res, name: known ? w.n : '？？？の' + TNAME[F.type], sub: elName(res.el) + '属性・' + RANKS[res.rank] + (up ? '（大成功で' + RANKS[res.rank + 1] + '）' : '') + (w.kind === 'secret' && !known ? '・秘伝の気配！' : ''), shadow: w.img, show: !!known };
 }
 SCREENS.forge = () => {
   const p = preview();
@@ -1028,7 +1030,7 @@ SCREENS.forge = () => {
     orderBanner() + (isOpen('night') ? '<div class="card small" style="background:' + (isNight() ? '#e2dcff' : '#fff2b8') + '">' + (isNight() ? '☾ 月の鍛冶：付与効果が増えることがある。光と闇の秘伝は威力+10%' : '☀ 太陽の鍛冶：威力+5%（火属性は+10%）') + '</div>' : '') + '<div class="g6">' + types + '</div><div class="small">' + TNAME[F.type] + '：' + TYPES[F.type].d + '</div>' +
     '<div class="blue"><div style="display:flex;justify-content:center"><img src="' + p.shadow + '" alt="" style="width:104px;height:104px;' + (p.show ? '' : 'filter:brightness(0);opacity:.55') + '"></div>' +
     '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + boardHtml() + '</div>' +
-    '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
+    (isOpen('auto') ? '<button style="height:44px;width:100%;background:#d8f0ff;margin-bottom:6px" ' + on(autoFill) + '>おまかせ（' + TNAME[F.type] + 'の新しい武器の素材を置く）</button>' : '') + '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
     '<div class="small">素材の袋（' + pickName() + 'に使える物。数字は素材ランク）</div>' + filterBar(usable, 'forge', READ_MAT) + '<div class="g3">' + (list || (usable.length ? NONE_MATCH : '<div class="small">使える素材がないよ。冒険や町の商人で手に入れよう。</div>')) + '</div>' +
     ([...new Set(forgeTraits().filter(Boolean))].map(t => '<div class="card small" style="background:#f6e4ff"><b>' + TRAITS[t].n + '</b>：' + TRAITS[t].d + '</div>').join('')) +
     (isOpen('process') ? '<button class="small" ' + on(() => go('bag', { tab: 'process' })) + '>素材を加工して上位素材を作る</button>' : '') +
@@ -2249,7 +2251,7 @@ function campTalk() {
 
 // ---------- heads-up display ----------
 let tipTimer = null;
-function tip(t) { const el = $('#tip'); el.textContent = t; el.style.display = 'block'; clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.style.display = 'none'; }, 2600); }
+function tip(t) { const el = $('#tip'); el.textContent = t; el.classList.toggle('inarena', typeof arenaOn === 'function' && arenaOn()); el.style.display = 'block'; clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.style.display = 'none'; }, 2600); }
 const itemIcon = (k, s = 32) => '<img src="' + ART.icon[ITEMS[k].icon] + '" alt="" style="width:' + s + 'px;height:' + s + 'px">';
 const herbIcon = (k, s = 28) => '<img src="' + ART.icon[k] + '" alt="" style="width:' + s + 'px;height:' + s + 'px">';
 const owned = () => Object.keys(ITEMS).filter(k => S.items[k] > 0);
@@ -4887,7 +4889,7 @@ const GOALS = [
   { t: '秘伝武器を5本見つけよう', how: '図鑑のヒントを手がかりに', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 5) }
 ];
 // the underground palace is only for those who have finished everything, even in older saves
-function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
+function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
 // ids stay with their goals when new ones are put between them
 let n_ = 0;
 GOALS.forEach(g => { if (!g.id) g.id = 'g' + (++n_); });
@@ -6769,6 +6771,70 @@ function rarDecorate(root) {
     if (!x || c.querySelector('.tile, .eqc')) return;
     c.classList.add('rc' + Math.max(1, Math.min(7, x.r || 1)));
   });
+}
+// ---------- leave it to the smith: fill the slots for a weapon not yet made, of the chosen type ----------
+UNL.auto = ['おまかせ', '鍛冶の画面に<b>おまかせ</b>ボタンができたよ。<br>選んでいる武器種で、<b>まだ打ったことのない武器</b>ができる素材を自動で置いてくれる。道づくりに要る素材や、珍しい素材はなるべく使わない。'];
+OPENERS.push({ key: 'auto', ready: () => (S.crafted || 0) >= 3 });
+MANUAL.push(['おまかせ', '鍛冶の画面の「おまかせ」で、選んでいる武器種のまだ持っていない（図鑑にない）武器ができる素材を、刃・柄・装飾に自動で置く。秘伝が作れるならそれを優先し、なければいちばんランクの高い新しい武器。道づくりの素材と珍しい素材はなるべく使わない。新しい武器が作れないときは、今の素材でいちばん強い物を置く。', 'auto']);
+// the same element and rank rules as resolve(), without the secret check
+function sysOf(type, b, g, d) {
+  const pts = {};
+  [[b, 2], [g, 1], [d, 1]].forEach(([m, p]) => { if (m.el) pts[m.el] = (pts[m.el] || 0) + p; });
+  let el = '';
+  let best = 0;
+  for (const [k, v] of Object.entries(pts)) if (v > best || (v === best && k === b.el)) { el = k; best = v; }
+  if ((el === '光' || el === '闇') && !(b.el === el && b.r >= 4)) el = b.el === '光' || b.el === '闇' ? '' : b.el;
+  let rank = Math.max(1, Math.min(6, Math.floor((b.r * 2 + g.r + d.r) / 4)));
+  if (!el) rank = Math.min(rank, 2);
+  if (el === '光' || el === '闇') rank = Math.max(4, rank);
+  return 's' + type + (el || '無') + rank;
+}
+function autoFill() {
+  const t = F.type;
+  const precious = m => !!(m.src || m.ra !== undefined || roadNeed(m));
+  const pool = (code, soft) => DATA.M.filter(m => have(m.id) > 0 && m.s.includes(code) && (soft || !precious(m)));
+  const secretFor = new Set(Object.values(W).filter(w => w.kind === 'secret' && w.t === t).map(w => w.b + '|' + w.d));
+  const pick = soft => {
+    const B_ = pool('b', soft), G_ = pool('g', soft), D_ = pool('d', soft);
+    const enough = (list, m) => have(m.id) >= list.filter(x => x === m).length;
+    // 1) a secret not yet made
+    for (const [id, w] of Object.entries(W)) {
+      if (w.kind !== 'secret' || w.t !== t || S.dex[id] || rareHidden(w)) continue;
+      const b = B_.find(m => m.id === w.b);
+      const d = D_.find(m => m.id === w.d);
+      if (!b || !d) continue;
+      const g = G_.filter(m => enough([b, m, d], m)).sort((x, y) => x.r - y.r)[0];
+      if (g && enough([b, g, d], b) && enough([b, g, d], d)) return [b, g, d];
+    }
+    // 2) the highest new plain weapon; one material per element and rank keeps the search small
+    const rep = list => { const seen = {}; list.sort((x, y) => have(y.id) - have(x.id)).forEach(m => { const k = m.el + m.r; if (!seen[k]) seen[k] = m; }); return Object.values(seen); };
+    const bs = rep(B_), gs_ = rep(G_), ds = rep(D_);
+    let best = null;
+    for (const b of bs) for (const g of gs_) for (const d of ds) {
+      if (secretFor.has(b.id + '|' + d.id)) continue;
+      const id = sysOf(t, b, g, d);
+      if (!W[id] || S.dex[id] || ![b, g, d].every(m => enough([b, g, d], m))) continue;
+      const score = W[id].r * 100 - (b.r + g.r + d.r);
+      if (!best || score > best[0]) best = [score, [b, g, d]];
+    }
+    return best && best[1];
+  };
+  let got = pick(false) || pick(true);
+  let fresh_ = true;
+  if (!got) {
+    fresh_ = false;
+    const B_ = pool('b', false), G_ = pool('g', false), D_ = pool('d', false);
+    const top = l => l.slice().sort((x, y) => y.r - x.r)[0];
+    if (B_.length && G_.length && D_.length) got = [top(B_), top(G_), top(D_)];
+  }
+  if (!got) { tip('素材が足りないよ。刃・柄・装飾に使える素材を集めよう'); return; }
+  F.slots = [got[0].id, got[1].id, got[2].id, null];
+  F.tr = ['', '', '', ''];
+  F.pick = 3 < slotCount() ? 3 : 0;
+  Sound.play('get');
+  render();
+  const res = resolve(F.type, F.slots.slice(0, slotCount()));
+  tip(fresh_ ? (res && W[res.id].kind === 'secret' ? '秘伝の気配！ 新しい武器の素材を置いたよ' : '新しい武器ができる素材を置いたよ') : 'この武器種で新しく作れる物はないみたい。いちばん強くなる素材を置いたよ');
 }
 render();
 checkGoals();
