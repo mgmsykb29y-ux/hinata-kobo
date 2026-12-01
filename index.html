@@ -944,7 +944,8 @@ function go(s, a = {}) {
   stopTimers(); closeModal(); screen = s; arg = a; render(); $('#sheet').scrollTop = 0;
 }
 function render() {
-  acts = [];
+  // an open dialog keeps its buttons working even if the screen behind it is redrawn
+  if (!modal.classList.contains('show') || acts.length > 4000) acts = [];
   const home = screen === 'home';
   Sound.music(screen === 'battle' || (home && R && R.ar && (R.ar.sec > SECTIONS || R.ar.room)) ? (isBoss ? 'boss' : 'battle') : screen === 'map' || screen === 'dive' || (home && R && !R.rematch) ? 'field' : 'home');
   $('#sheet').style.display = home ? 'none' : 'block';
@@ -6997,7 +6998,7 @@ function collectAll() {
   save();
   const disp = workers && workers().ready;
   if (disp) { collect(); if (lines.length) setTimeout(() => tip(lines.join('・')), 300); return; }
-  if (any) { Sound.play('get'); show('<div>まとめて受け取った</div><div class="card small" style="text-align:left">' + lines.map(l => '<div>・' + l + '</div>').join('') + '</div>'); render(); }
+  if (any) { render(); Sound.play('get'); show('<div>まとめて受け取った</div><div class="card small" style="text-align:left">' + lines.map(l => '<div>・' + l + '</div>').join('') + '</div>'); }
   else tip('受け取れる物はまだないよ');
 }
 
