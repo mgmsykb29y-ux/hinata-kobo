@@ -106,6 +106,9 @@ img{image-rendering:pixelated}
 .hs{min-height:0;padding:0;box-shadow:none}
 #pad div.on{background:var(--gold)}
 #tabs button.on{background:var(--gold)}
+#next{display:block;width:100%;min-height:28px;border:0;border-bottom:3px solid var(--ink);border-radius:0;box-shadow:none;background:#dff4ff;font-size:12px;text-align:left;padding:3px 10px}
+#bell{font-size:12px;padding:4px 8px;min-height:34px;margin-right:6px;background:#fff8e4}
+#bell b{display:inline-block;margin-left:3px;background:#d2452f;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 #quest{display:block;width:100%;min-height:30px;border:0;border-bottom:3px solid var(--ink);border-radius:0;box-shadow:none;background:#fff2b8;font-size:12px;text-align:left;padding:3px 10px;line-height:1.35;flex-shrink:0}
 #quest b{background:var(--orange);border-radius:5px;padding:0 5px;font-weight:400}
 #quest .gift{float:right;color:#8a4b1f}
@@ -138,6 +141,7 @@ body.inarena #pad{display:none}
 .eqc.on{background:#ffd88a}
 .eqc i{position:absolute;left:3px;bottom:3px;width:7px;height:7px;border-radius:2px;border:1px solid var(--ink)}
 .eqc b{position:absolute;right:2px;top:0;font-size:11px;color:var(--ink)}
+.eqc em{position:absolute;left:2px;top:0;font-size:11px;font-style:normal;color:#d2452f}
 .eqc u{position:absolute;right:2px;bottom:1px;font-size:9px;text-decoration:none;background:#ffeede;border-radius:3px;padding:0 1px}
 #ashd{position:relative;width:48px;height:48px;border-radius:12px;overflow:hidden;background:#e8eef8;border:3px solid var(--ink);padding:0;min-height:0;font-size:12px}
 #ashd i{position:absolute;left:0;right:0;bottom:0;background:#9cc4ff}
@@ -149,8 +153,9 @@ body.inarena #pad{display:none}
 </head>
 <body>
 <div id="root">
-  <div id="top"><span class="pill" id="wgold"></span><span class="pill" id="wcry"></span><span class="pill" id="wtime"></span><span style="flex:1"></span><button id="move" style="background:var(--green);font-size:15px">移動</button></div>
+  <div id="top"><span class="pill" id="wgold"></span><span class="pill" id="wcry"></span><span class="pill" id="wtime"></span><span style="flex:1"></span><button id="bell" style="display:none">お知らせ</button><button id="move" style="background:var(--green);font-size:15px">移動</button></div>
   <button id="quest"></button>
+  <button id="next" style="display:none"></button>
   <div id="strip"><span id="loc"></span><span id="goal"></span></div>
   <div id="play">
     <canvas id="cv" aria-label="町と採集地のマップ"></canvas>
@@ -311,6 +316,8 @@ function fxSum(inst, k) { return (inst.cu && inst.cu[0] === k ? inst.cu[1] : 0) 
 const RELIC_ATK = [0, 36, 48, 64, 84, 110];
 // weapons from underground never leave the smithy's hands
 const isDeep = inst => W[inst.w].kind === 'legend' || W[inst.w].kind === 'relic' || W[inst.w].kind === 'story' || W[inst.w].kind === 'tengai' || !!inst.evo;
+// weapons that must not be sold, melted or handed over: the precious ones and the favourites
+const lockedW = inst => isDeep(inst) || !!inst.fav;
 // skills found only on legendary weapons: name, text, value range
 const UNIQ = {
   twice: ['双撃', '攻撃が{v}%の確率で2回当たる', 30, 50], giant: ['巨人殺し', '敵の体力が半分以上なら威力+{v}%', 40, 70],
@@ -781,7 +788,7 @@ function sanitize(d) {
   s.ending = d.ending ? 1 : 0;
   const ten = d.ten || {};
   s.ten = { drop: Math.max(0, Math.floor(+ten.drop || 0)), hint: Object.fromEntries(Object.entries(ten.hint || {}).filter(([k]) => +k >= 0 && +k < 12).map(([k, v]) => [k, Math.max(0, Math.min(2, Math.floor(+v || 0)))])) };
-  s.armor = (Array.isArray(d.armor) ? d.armor : []).filter(a => a && ARM[a.id]).map(a => ({ u: +a.u, id: a.id, r: ARM[a.id].r, fx: ARM[a.id].kind === 'charm' ? (a.fx || []).filter(f => FX[f]).slice(0, 3) : [] }));
+  s.armor = (Array.isArray(d.armor) ? d.armor : []).filter(a => a && ARM[a.id]).map(a => ({ u: +a.u, id: a.id, r: ARM[a.id].r, fx: ARM[a.id].kind === 'charm' ? (a.fx || []).filter(f => FX[f]).slice(0, 3) : [], ...(a.fav ? { fav: 1 } : {}) }));
   const wearing = k => { const a = s.armor.find(x => x.u === +((d.wear || {})[k])); return a && ARM[a.id].kind === k ? a.u : 0; };
   s.wear = { body: wearing('body'), charm: wearing('charm') };
   s.adex = Object.fromEntries(Object.keys(d.adex || {}).filter(k => ARM[k]).map(k => [k, 1]));
@@ -965,7 +972,7 @@ const equipped = () => S.equip.map(u => S.inv.find(i => i.u === u)).filter(Boole
 const have = id => S.mats[id] || 0;
 // materials an unbuilt road still asks for get a small mark, so they are not forged away by mistake
 const roadNeed = m => ROADS.some((r, i) => r && !S.road[i] && S.bosses[i] > 0 && r.mats.some(([n, k]) => n === m.n));
-const roadTag = m => roadNeed(m) ? '<span class="badge" style="background:#a8321f">道づくり</span>' : '';
+const roadTag = m => (roadNeed(m) ? '<span class="badge" style="background:#a8321f">道づくり</span>' : '') + (typeof wishReserved === 'function' && wishReserved(m) ? '<span class="badge" style="background:#b0780a">ほしい物</span>' : '');
 const dexCount = () => Object.keys(S.dex).filter(k => W[k] && W[k].kind !== 'junk').length;
 const roadReady = i => { const r = ROADS[i]; return !!r && S.bosses[i] > 0 && (!r.ending || !!S.ending) && S.gold >= r.gold && dexCount() >= r.dex && r.mats.every(([n, k]) => have(MID[n]) >= k); };
 const addMat = (id, k) => { S.mats[id] = have(id) + k; };
@@ -1026,7 +1033,7 @@ SCREENS.forge = () => {
   const tile = (m, t, n) => '<button class="tile" style="border-width:2px' + (t ? ';background:#f6e4ff' : '') + '" ' + on(choose(m.id, t)) + '>' + img(m.img, 36, 36, "", m.n) + '<span>' + (t ? '<b style="color:#8a2f9a">' + TRAITS[t].n + '</b><br>' : '') + m.n + '</span><span>' + elName(m.el) + '・' + m.r + '　×' + n + '</span>' + roadTag(m) + '</button>';
   const usable = DATA.M.filter(m => have(m.id) > 0 && m.s.includes(pickCode()));
   const list = narrow(usable.slice(), 'forge', READ_MAT).map(m => (have(m.id) > traitSum(m.id) ? tile(m, '', have(m.id) - traitSum(m.id)) : '') + Object.keys(TRAITS).filter(t => traitHave(m.id, t)).map(t => tile(m, t, traitHave(m.id, t))).join('')).join('');
-  return head('鍛冶の設計図', 'home', '<button class="small" ' + on(() => go('dex', { tab: 'recipe' })) + '>手帳</button>') +
+  return head('鍛冶の設計図', 'home', '<button class="small" ' + on(() => go('dex', { tab: 'recipe' })) + '>手帳</button>') + (typeof forgeShortcuts === 'function' ? forgeShortcuts() : '') +
     orderBanner() + (isOpen('night') ? '<div class="card small" style="background:' + (isNight() ? '#e2dcff' : '#fff2b8') + '">' + (isNight() ? '☾ 月の鍛冶：付与効果が増えることがある。光と闇の秘伝は威力+10%' : '☀ 太陽の鍛冶：威力+5%（火属性は+10%）') + '</div>' : '') + '<div class="g6">' + types + '</div><div class="small">' + TNAME[F.type] + '：' + TYPES[F.type].d + '</div>' +
     '<div class="blue"><div style="display:flex;justify-content:center"><img src="' + p.shadow + '" alt="" style="width:104px;height:104px;' + (p.show ? '' : 'filter:brightness(0);opacity:.55') + '"></div>' +
     '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + boardHtml() + '</div>' +
@@ -1167,7 +1174,7 @@ SCREENS.map = () => {
   const sel = arg.sel === undefined ? 0 : arg.sel;
   const layerOf = [null, 0, 1, 3, 2, 4, 5, 6, 7, 8];
   const layers = AREAS.map((a, i) => i).filter(i => i >= 1 && layerOf[i] !== undefined && G.layers[layerOf[i]]).map(i => '<img src="' + G.layers[layerOf[i]] + '" alt="" class="' + (arg.reveal === i ? 'reveal' : '') + '" style="position:absolute;inset:0;width:100%;height:100%;' + (unlocked(i) ? '' : 'filter:brightness(0) invert(27%) sepia(20%) saturate(1200%) hue-rotate(215deg);opacity:.92') + '">').join('');
-  const pins = PINS.map((p, i) => '<button style="position:absolute;left:' + p.x + '%;top:' + p.y + '%;transform:translateX(-50%);font-size:11px;white-space:nowrap" class="' + (i === sel ? 'on' : '') + '" ' + on(() => { arg = { sel: i }; render(); }) + '>' + (unlocked(i) && S.wish && wishStage(i) >= 0 ? '◎' : '') + (unlocked(i) ? AREAS[i].n.replace(/^(砂に埋もれた|静かなる)/, '') : '？？？') + (S.bosses[i] ? ' ★' : '') + '</button>').join('');
+  const pins = PINS.map((p, i) => '<button style="position:absolute;left:' + p.x + '%;top:' + p.y + '%;transform:translateX(-50%);font-size:11px;white-space:nowrap" class="' + (i === sel ? 'on' : '') + '" ' + on(() => { arg = { sel: i }; render(); }) + '>' + (unlocked(i) && S.wish && wishStage(i) >= 0 ? '◎' : '') + (typeof wishAreas === 'function' && wishAreas().has(i) ? '◆' : '') + (unlocked(i) ? AREAS[i].n.replace(/^(砂に埋もれた|静かなる)/, '') : '？？？') + (S.bosses[i] ? ' ★' : '') + '</button>').join('');
   const a = AREAS[sel];
   const open = unlocked(sel);
   let info;
@@ -1271,7 +1278,7 @@ function matInfo(id) {
     if (s < 0) return;
     if (!unlocked(i)) { lines.push('？？？（まだ行けない場所）'); return; }
     const reach = Math.min(LAST, S.depth[i]);
-    lines.push(a.n + '：深さ' + (s + 1) + '以降' + (reach < s ? '（まだ届かない）' : '') + '／' + { ore: '鉱脈', wood: '古木', mon: '魔物', chest: '宝箱' }[m.node]);
+    lines.push(reach < s ? a.n + '：深さ？？？（もっと奥へ進むと分かる）' : a.n + '：深さ' + (s + 1) + '以降' + '／' + { ore: '鉱脈', wood: '古木', mon: '魔物', chest: '宝箱' }[m.node]);
     if (reach >= s && !jump) jump = { sel: i, stage: reach };
   });
   if (BOSS_DROP[m.n]) lines.push(BOSS_DROP[m.n]);
@@ -1343,6 +1350,7 @@ function rematch(area, stage) {
   go('home');
 }
 function endRun(keep, title, then) {
+  window.CAME_BACK = 1;
   if (window.G2_READY) mealUsed();
   if (R && R.dream && S.dreamPrev) dreamRestore();
   flushDrops();
@@ -1448,7 +1456,7 @@ SCREENS.bag = () => {
     body = spiritCard() + herbLine() + (owned().map(k => '<div class="card row">' + itemIcon(k, 36) + '<div class="grow small"><b>' + ITEMS[k].n + '</b>　×' + S.items[k] + '<br>' + ITEMS[k].d + '</div></div>').join('') || '<div class="small">道具はまだ持っていない。調合小屋で作ろう。</div>') + '<div class="small">刻印石 ' + S.stone + '</div>';
   } else if (tab === 'mat') {
     const mine = DATA.M.filter(m => have(m.id));
-    body = tradeRow() + filterBar(mine, 'mat', READ_MAT) + (narrow(mine.slice(), 'mat', READ_MAT).length ? '' : NONE_MATCH) + '<div class="g3">' + narrow(mine.slice(), 'mat', READ_MAT).map(m => '<button class="tile" ' + on(() => matInfo(m.id)) + '>' + img(m.img, 44, 44, "", m.n) + m.n + (S.wish === m.id ? ' ◎' : '') + '<br>' + elName(m.el) + '・' + m.r + '　×' + have(m.id) + roadTag(m) + '</button>').join('') + '</div>';
+    body = (isOpen('tidy') ? '<button style="width:100%;height:44px;margin-bottom:6px;background:#e4f4dc" ' + on(tidyGo) + '>素材の整理（加工・売る）</button>' : '') + tradeRow() + filterBar(mine, 'mat', READ_MAT) + (narrow(mine.slice(), 'mat', READ_MAT).length ? '' : NONE_MATCH) + '<div class="g3">' + narrow(mine.slice(), 'mat', READ_MAT).map(m => '<button class="tile" ' + on(() => matInfo(m.id)) + '>' + img(m.img, 44, 44, "", m.n) + m.n + (S.wish === m.id ? ' ◎' : '') + '<br>' + elName(m.el) + '・' + m.r + '　×' + have(m.id) + roadTag(m) + '</button>').join('') + '</div>';
   } else {
     body = RECIPES.map(([out, ins]) => {
       const ok = ins.every(([n, k]) => have(MID[n]) >= k);
@@ -1465,11 +1473,12 @@ function detail(u) {
   const btns = [];
   if (!eq) btns.push(['装備する', () => { equip(u); render(); }, 'on']);
   else if (S.equip.length > 1) btns.push(['装備を外す', () => { S.equip = S.equip.filter(x => x !== u); save(); render(); }]);
+  btns.push([i.fav ? '♥ お気に入りを外す' : '♡ お気に入りにする', () => { toggleFav(u); render(); detail(u); }]);
   if (i.fx.length && S.stone > 0) btns.push(['付与効果を再抽選（刻印石1）', () => reroll(i)]);
   if (w.kind === 'legend') btns.push(['魔石の穴を開く', () => go('socket', { u })], ['固有スキルを打ち直す（欠片' + REROLL_FRAGS + '）', () => rerollSkill(u)]);
   if (w.kind === 'tengai') btns.push(['魔石の穴を開く', () => go('socket', { u })]);
   if (w.kind === 'relic') btns.push(['古鉄の工房で鍛え直す', () => go('reforge', { u })]);
-  if (!eq && S.inv.length > 1 && !isDeep(i)) {
+  if (!eq && S.inv.length > 1 && !lockedW(i)) {
     btns.push(['売る（' + sellPrice(i) + '金）', () => confirmGone(i, '売る', () => { S.gold += sellPrice(i); })]);
     btns.push(['分解する', () => confirmGone(i, '分解する', () => {
       const back = {};
@@ -1508,11 +1517,11 @@ SCREENS.dex = () => {
       const known = S.dex[id];
       const h = known ? 2 : S.hints[id] || 0;
       const cost = h === 0 ? 3 : 5;
-      return '<div class="card row"><img src="' + w.img + '" alt="" style="width:52px;height:52px;' + (known ? '' : 'filter:brightness(0);opacity:.5') + '"><div class="grow small"><b>' + (known ? w.n : '？？？の' + TNAME[w.t]) + '</b><br>刃：' + (h >= 1 ? matLink(w.b) : '？') + '<br>装飾か触媒：' + (h >= 2 ? matLink(w.d) : '？') + '</div>' + (h < 2 ? '<button class="small" ' + (S.crystal >= cost ? '' : 'disabled') + ' ' + on(() => { S.crystal -= cost; S.hints[id] = h + 1; save(); render(); }) + '>ヒント<br>結晶' + cost + '</button>' : '') + '</div>';
+      return '<div class="card row"><img src="' + w.img + '" alt="" style="width:52px;height:52px;' + (known ? '' : 'filter:brightness(0);opacity:.5') + '"><div class="grow small"><b>' + (known ? w.n : '？？？の' + TNAME[w.t]) + '</b><br>刃：' + (h >= 1 ? matLink(w.b) : '？') + '<br>装飾か触媒：' + (h >= 2 ? matLink(w.d) : '？') + '</div>' + (h < 2 ? '<button class="small" ' + (S.crystal >= cost ? '' : 'disabled') + ' ' + on(() => { S.crystal -= cost; S.hints[id] = h + 1; save(); render(); }) + '>ヒント<br>結晶' + cost + '</button>' : '') + (isOpen('wish') ? '<button class="small' + (wished(id) ? ' on' : '') + '" ' + on(() => toggleWish(id)) + '>' + (wished(id) ? 'ほしい<br>◆' : 'ほしい') + '</button>' : '') + '</div>';
     }).join('') + (secrets.length < allSecrets.length ? '<div class="card small">？？？</div>' : '');
   } else if (tab === 'all') {
     const list = Object.entries(W).filter(([, w]) => w.t === t && (w.kind !== 'legend' || isOpen('dungeon')) && (w.kind !== 'relic' || isOpen('relic')) && (w.kind !== 'tengai' || isOpen('tengai')) && !rareHidden(w));
-    body = '<div class="g6">' + TNAME.map((n, k) => '<button class="tile ' + (k === t ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { arg = { tab, type: k }; render(); }) + '>' + n + '</button>').join('') + '</div><div class="small">' + TNAME[t] + '：' + list.filter(([id]) => S.dex[id]).length + ' / ' + list.length + '</div><div class="g4">' + list.map(([id, w]) => '<div class="card tile" style="padding:2px"><img src="' + w.img + '" alt="" style="width:52px;height:52px;' + (S.dex[id] ? '' : 'filter:brightness(0);opacity:.28') + '">' + (S.dex[id] ? w.n : '？？？') + '</div>').join('') + '</div>';
+    body = '<div class="g6">' + TNAME.map((n, k) => '<button class="tile ' + (k === t ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { arg = { tab, type: k }; render(); }) + '>' + n + '</button>').join('') + '</div><div class="small">' + TNAME[t] + '：' + list.filter(([id]) => S.dex[id]).length + ' / ' + list.length + '</div><div class="g4">' + list.map(([id, w]) => '<button class="card tile" style="padding:2px" ' + (isOpen('wish') ? on(() => dexWeapon(id)) : '') + '><img src="' + w.img + '" alt="" style="width:52px;height:52px;' + (S.dex[id] ? '' : 'filter:brightness(0);opacity:.28') + '">' + (S.dex[id] ? w.n : '？？？') + (typeof wished === 'function' && wished(id) ? '◆' : '') + '</button>').join('') + '</div>';
   } else {
     const rs = Object.entries(S.recipes).filter(([id]) => W[id] && W[id].kind !== 'junk');
     body = rs.length ? rs.map(([id, r]) => {
@@ -1521,7 +1530,7 @@ SCREENS.dex = () => {
       return '<div class="card row">' + img(W[id].img, 44) + '<div class="grow small"><b>' + W[id].n + '</b><br>' + ids.map(m => M[m] ? M[m].n : '').join('・') + '</div><button class="small" ' + (ok ? '' : 'disabled') + ' ' + on(() => { F = { type: r.t, slots: [r.s[0], r.s[1], r.s[2], r.s[3] || null], pick: 0 }; go('forge'); }) + '>そろえる</button></div>';
     }).join('') : '<div class="small">一度打った組み合わせがここに残ります。</div>';
   }
-  return head('武器図鑑', 'home') + tabs + body;
+  return head('武器図鑑', 'home', isOpen('wish') ? '<button class="small" ' + on(() => go('wish')) + '>ほしい物</button>' : '') + tabs + body;
 };
 
 // ---------- quests ----------
@@ -1535,7 +1544,7 @@ const QUESTS = [
 ];
 SCREENS.quests = () => head('町の納品依頼', 'home', '金 ' + S.gold) + '<div class="small">期限はありません。装備していない武器を納品できます。</div>' + QUESTS.map(q => {
   const done = S.quests[q.id];
-  const item = S.inv.filter(i => !S.equip.includes(i.u) && !isDeep(i) && q.ok(i)).sort((a, b) => power(a) - power(b))[0];
+  const item = S.inv.filter(i => !S.equip.includes(i.u) && !lockedW(i) && q.ok(i)).sort((a, b) => power(a) - power(b))[0];
   return '<div class="card"><b>' + q.who + '</b>「' + q.say + '」<div class="between"><div class="small">報酬：' + q.gold + '金・結晶' + q.crystal + (q.mat ? '・' + q.mat[0] + '×' + q.mat[1] : '') + (item && !done ? '<br>納品する品：' + wname(item) : '') + '</div><button ' + (done || !item ? 'disabled' : '') + ' ' + on(() => confirmGone(item, '納品する', () => { S.quests[q.id] = 1; S.gold += q.gold; S.crystal += q.crystal; if (q.mat) addMat(MID[q.mat[0]], q.mat[1]); })) + '>' + (done ? '完了' : '納品') + '</button></div></div>';
 }).join('');
 
@@ -1747,7 +1756,7 @@ function orderHint(id) {
   show(img(G.spirit, 48, 54, 'align-self:center') + '<div class="small" style="text-align:left">・合いそうな武器：<b>' + CL[id].types.map(t => TNAME[t]).join('・') + '</b><br>・' + PREY[o.el][0] + 'は' + o.el + '属性。弱点は<b>' + weakOf(o.el) + '</b><br>・レア度は<b>' + RANKS[o.req] + '</b>以上' + (o.req === 3 ? '（素材ランクを上げて大成功を狙うか、秘伝で）' : o.req === 2 ? '（素材ランク2を中心に）' : '') + (o.want >= 0 ? '<br>・付与効果に<b>' + WANT[o.want].hint + '</b>があると喜ぶよ' : '') + '</div>');
 }
 function offerList(id) {
-  const list = S.inv.filter(i => !S.equip.includes(i.u) && !isDeep(i)).sort((a, b) => power(b) - power(a));
+  const list = S.inv.filter(i => !S.equip.includes(i.u) && !lockedW(i)).sort((a, b) => power(b) - power(a));
   const tiles = list.map(i => '<button class="tile" ' + on(() => { closeModal(); offer(id, i.u); }) + '>' + img(W[i.w].img, 48) + wname(i) + '<span>' + TNAME[W[i.w].t] + '・' + elName(W[i.w].el) + '</span>' + badge(i) + '</button>').join('');
   show('<div>' + CL[id].n + 'に見せる武器</div>' + (tiles ? '<div class="g3">' + tiles + '</div>' : '<div class="small">装備していない武器がないよ。打ちに行こう。</div>'));
 }
@@ -2219,7 +2228,7 @@ function talkGuest() {
   if (!v) return;
   const g = GUESTS.find(x => x.id === v.id);
   const o = g.orders[v.order];
-  const list = S.inv.filter(i => !S.equip.includes(i.u) && !isDeep(i) && GUEST_OK[v.id][v.order](i)).sort((a, b) => power(a) - power(b));
+  const list = S.inv.filter(i => !S.equip.includes(i.u) && !lockedW(i) && GUEST_OK[v.id][v.order](i)).sort((a, b) => power(a) - power(b));
   const tiles = list.slice(0, 6).map(i => '<button class="tile" ' + on(() => { closeModal(); giveGuest(i.u); }) + '>' + img(W[i.w].img, 44) + wname(i) + '</button>').join('');
   show('<b>' + g.n + '</b><div class="card">' + o.say + '</div><div class="small">精霊「' + o.hint + 'のことだと思う」</div>' + (tiles ? '<div class="small">渡す武器を選ぶ</div><div class="g3">' + tiles + '</div>' : '<div class="small">当てはまる武器（装備していない物）はまだないよ。</div>'));
 }
@@ -2302,6 +2311,7 @@ function worldHud() {
   $('#goal').textContent = R && R.field ? '体力 ' + Math.ceil(R.hp) + '/' + R.max + '　袋 ' + (Object.values(R.bag).reduce((s, n) => s + n, 0) + Object.values(R.herbs).reduce((s, n) => s + n, 0)) + '個・' + R.gold + '金' : goalText();
   renderHot();
   goalBar();
+  if (typeof nextBar === 'function') nextBar();
   const tb = $('#tabs button[data-t="3"]'); if (tb) tb.innerHTML = '依頼' + (taleNews() || rivalNews() ? '<b style="color:#d2452f">●</b>' : '');
 }
 function worldEnter() {
@@ -2705,7 +2715,7 @@ const MANUAL = [
   ['セーブとバックアップ', '設定の「セーブとバックアップ」から、今すぐ保存・手動バックアップ・バックアップへの巻き戻しができる。5分ごとに自動のバックアップも3つまで残る。「書き出す」でコードやファイルにして、別の端末で「読み込む」と続きから遊べる。'],
   ['天気', '昼と夜が変わるたびに天気も変わる。晴れ＝鉱脈と古木が多い。雨＝草が多い・水の素材が出やすい・まいた種が半分の時間で育つ。霧＝珍しい素材が出やすい・群生が多い。', 'weather']
 ];
-SCREENS.manual = () => head('説明書') + MANUAL.filter(m => isOpen(m[2])).map(([t, d]) => '<div class="card"><b>' + t + '</b><div class="small">' + d + '</div></div>').join('');
+SCREENS.manual = () => head('説明書') + '<button style="width:100%;height:46px;margin-bottom:6px;background:#ffe9a8" ' + on(() => go('features')) + '>機能の一覧（どこから開くか）</button>' + MANUAL.filter(m => isOpen(m[2])).map(([t, d]) => '<div class="card"><b>' + t + '</b><div class="small">' + d + '</div></div>').join('');
 SCREENS.settings = () => head('設定') + '<div class="g2">' + [['bgm', 'BGM'], ['se', '効果音']].map(([k, n]) => '<button class="' + (PREF[k] ? 'on' : '') + '" aria-pressed="' + PREF[k] + '" ' + on(() => { PREF[k] = !PREF[k]; savePref(); render(); }) + '>♪ ' + n + '：' + (PREF[k] ? 'オン' : 'オフ') + '</button>').join('') + '</div><button style="height:52px;background:#cfe4dc" ' + on(() => go('saves')) + '>セーブとバックアップ</button><button class="small" style="margin-top:30px" ' + on(() => { makeBackup('auto'); resetAsk(); }) + '>データを消して最初から</button>';
 // ---------- the spirit's help ----------
 const spiritLv = () => Math.min(10, 1 + Math.floor(Math.sqrt(S.spirit.xp / 15)));
@@ -2808,7 +2818,7 @@ SCREENS.fuse = () => {
   const back = '<button class="small" ' + on(() => { FU = { base: 0, mat: 0, pick: '', drop: undefined }; render(); }) + '>選び直す</button>';
   const row = (label, i) => '<div class="card row">' + img(W[i.w].img, 52) + '<div class="grow small">' + label + '<br><b>' + wname(i) + '</b>　威力 ' + power(i) + '</div></div>';
   if (!mat) {
-    const list = byPower.filter(i => i !== base && !S.equip.includes(i.u) && !isDeep(i));
+    const list = byPower.filter(i => i !== base && !S.equip.includes(i.u) && !lockedW(i));
     return top + row('残す武器', base) + fxList(base) + '<div class="small">次に、<b>溶かす武器</b>を選ぶ（装備中の物は選べない。同じ名前の武器なら継承が2段階）</div>' + (list.length ? '<div class="g3">' + list.map(i => weaponTile(i, () => { FU.mat = i.u; FU.pick = ''; FU.drop = undefined; render(); })).join('') + '</div>' : '<div class="card small">溶かせる武器がない。もう1本打ってこよう。</div>') + back;
   }
   const full = FU.pick && !base.fx.some(f => FX[f].k === FX[FU.pick].k) && base.fx.length >= fxSlots({ ...base, fu: (base.fu || 0) + (base.w === mat.w ? 2 : 1) });
@@ -3907,7 +3917,7 @@ function choosePrice(slot, u) {
 SCREENS.stall = () => {
   const top = head('工房の売り台', 'home', '金 ' + S.gold);
   if (arg.pick !== undefined) {
-    const list = S.inv.filter(i => !S.equip.includes(i.u) && !isDeep(i)).sort((a, b) => power(b) - power(a));
+    const list = S.inv.filter(i => !S.equip.includes(i.u) && !lockedW(i)).sort((a, b) => power(b) - power(a));
     return top + '<div class="small">並べる武器を選んでね（装備中の物は並べられない）</div>' + (list.length ? '<div class="g3">' + list.map(i => weaponTile(i, () => choosePrice(arg.pick, i.u))).join('') + '</div>' : '<div class="card small">並べられる武器がない。もう1本打ってこよう。</div>') + '<button class="small" ' + on(() => go('stall')) + '>やめる</button>';
   }
   const now = Date.now();
@@ -3948,7 +3958,7 @@ function collectMill() {
   show('<div>水車小屋にたまった素材</div><div class="g3">' + gainText(got) + '</div>');
 }
 // the weapon handed over is the weakest spare one that is good enough
-const gift = rank => S.inv.filter(i => !S.equip.includes(i.u) && i.r >= rank && W[i.w].kind !== 'junk' && !isDeep(i)).sort((a, b) => power(a) - power(b))[0];
+const gift = rank => S.inv.filter(i => !S.equip.includes(i.u) && i.r >= rank && W[i.w].kind !== 'junk' && !lockedW(i)).sort((a, b) => power(a) - power(b))[0];
 function buildReady(id) {
   const c = BLD[id].cost[bldLv(id)];
   return !!c && S.gold >= c.gold && c.mats.every(([n, k]) => have(MID[n]) >= k) && !!gift(c.rank);
@@ -4338,7 +4348,7 @@ function goExtreme(u, ex) {
 }
 function dismantleRelics(us) {
   let got = 0;
-  const gone = S.inv.filter(i => us.includes(i.u) && W[i.w].kind === 'relic' && !S.equip.includes(i.u));
+  const gone = S.inv.filter(i => us.includes(i.u) && !i.fav && W[i.w].kind === 'relic' && !S.equip.includes(i.u));
   gone.forEach(i => { got += 8 * tierOf(i) + 2 * i.rs.filter(Boolean).length; });
   S.inv = S.inv.filter(i => !gone.includes(i));
   S.dun.scrap += got;
@@ -4686,7 +4696,7 @@ SCREENS.armory = () => {
   const wornRow = '<div class="g2">' + ['body', 'charm'].map(k => { const a = worn(k); return '<button class="tile" ' + on(() => { arg = { tab: 'own' }; render(); }) + '><b>' + GEAR_NAME[k] + '</b>' + (a ? img(ARM[a.id].img, 40) + '<span>' + ARM[a.id].n + '</span>' : '<span>なし</span>') + '</button>'; }).join('') + '</div>';
   if (tab === 'own') {
     const list = S.armor.slice().sort((a, b) => b.r - a.r);
-    return top + wornRow + (list.length ? list.map(a => { const w = ARM[a.id]; const on_ = S.wear[w.kind] === a.u; return '<div class="card"><div class="row">' + img(w.img, 48) + '<div class="grow small"><b>' + w.n + '</b>　' + rankBadge(a.r) + '<br>' + GEAR_NAME[w.kind] + '・' + elName(w.el) + '</div></div>' + gearStats(a) + '<div class="g2"><button class="small ' + (on_ ? 'on' : '') + '" ' + on(() => { S.wear[w.kind] = on_ ? 0 : a.u; save(); render(); }) + '>' + (on_ ? '身につけている（外す）' : '身につける') + '</button><button class="small" ' + (on_ ? 'disabled' : '') + ' ' + on(() => show('<div>' + w.n + 'を売りますか？ 元に戻せません。</div>', [['やめる', null, 'on'], ['売る', () => { S.armor = S.armor.filter(x => x !== a); S.gold += gearPrice(a); save(); render(); }]])) + '>売る（' + gearPrice(a) + '金）</button></div></div>'; }).join('') : '<div class="card small">まだ防具を持っていない。</div>');
+    return top + wornRow + (list.length ? list.map(a => { const w = ARM[a.id]; const on_ = S.wear[w.kind] === a.u; return '<div class="card"><div class="row">' + img(w.img, 48) + '<div class="grow small"><b>' + w.n + '</b>　' + rankBadge(a.r) + '<br>' + GEAR_NAME[w.kind] + '・' + elName(w.el) + '</div></div>' + gearStats(a) + '<div class="g2"><button class="small ' + (on_ ? 'on' : '') + '" ' + on(() => { S.wear[w.kind] = on_ ? 0 : a.u; save(); render(); }) + '>' + (on_ ? '身につけている（外す）' : '身につける') + '</button><button class="small" ' + (on_ || a.fav ? 'disabled' : '') + ' ' + on(() => show('<div>' + w.n + 'を売りますか？ 元に戻せません。</div>', [['やめる', null, 'on'], ['売る', () => { S.armor = S.armor.filter(x => x !== a); S.gold += gearPrice(a); save(); render(); }]])) + '>' + (a.fav ? '♥ お気に入り' : '売る（' + gearPrice(a) + '金）') + '</button></div><button class="small" style="width:100%;margin-top:4px" ' + on(() => { toggleArmFav(a.u); render(); }) + '>' + (a.fav ? 'お気に入りを外す' : '♡ お気に入りにする') + '</button></div>'; }).join('') : '<div class="card small">まだ防具を持っていない。</div>');
   }
   if (GF.kind !== tab) GF = { kind: tab, slots: [null, null, null], pick: 0 };
   const defs = GEAR_SLOTS[tab];
@@ -4763,7 +4773,7 @@ const TEN_RIDDLE = { 火: '燃えさかる', 水: '深く澄んだ', 風: '空�
 let TF = { t: -1, base: 0, b: '', d: '' };
 const tenMetals = () => DATA.M.filter(m => m.r === 6 && m.s.includes('b') && have(m.id));
 const tenJewels = () => DATA.M.filter(m => m.r === 6 && m.s.includes('d') && have(m.id));
-const tenBases = t => S.inv.filter(i => i.evo && W[i.w].kind === 'secret' && W[i.w].t === t);
+const tenBases = t => S.inv.filter(i => !i.fav && i.evo && W[i.w].kind === 'secret' && W[i.w].t === t);
 function tenHintText(t) {
   const n = S.ten.hint[t] || 0;
   const [b, d] = TEN_RECIPE[t];
@@ -4889,7 +4899,7 @@ const GOALS = [
   { t: '秘伝武器を5本見つけよう', how: '図鑑のヒントを手がかりに', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 5) }
 ];
 // the underground palace is only for those who have finished everything, even in older saves
-function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
+function isOpen(k) { return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
 // ids stay with their goals when new ones are put between them
 let n_ = 0;
 GOALS.forEach(g => { if (!g.id) g.id = 'g' + (++n_); });
@@ -6131,6 +6141,7 @@ const g2 = () => {
 // what the new keys on a weapon may hold (called from the save check)
 function fixWeaponExtra(i) {
   const out = {};
+  if (i.fav) out.fav = 1;
   if (['火', '水', '風', '地', '雷', '光', '闇'].includes(i.el2)) out.el2 = i.el2;
   if (+i.gen > 1) out.gen = Math.min(9, Math.floor(+i.gen));
   if (Array.isArray(i.line)) out.line = i.line.filter(x => typeof x === 'string').slice(-8).map(x => x.slice(0, 30));
@@ -6420,7 +6431,7 @@ UNL.morph = ['変形武器', '鍛冶の画面のいちばん下に<b>変形の�
 OPENERS.push({ key: 'morph', ready: () => unlocked(5) });
 const MORPH_GOLD = 3000, MORPH_CRY = 3;
 let MORPH = { a: 0, b: 0 };
-const morphable = i => !isDeep(i) && !i.alt && W[i.w].kind !== 'junk' && i.r >= 3;
+const morphable = i => !lockedW(i) && !i.alt && W[i.w].kind !== 'junk' && i.r >= 3;
 function morph() {
   const a = S.inv.find(x => x.u === MORPH.a);
   const b = S.inv.find(x => x.u === MORPH.b);
@@ -6476,7 +6487,7 @@ const HEIR_KC = 300;
 UNL.heir = ['武器の継承', '鍛冶の画面のいちばん下に<b>継承の炉</b>ができたよ。<br>たくさん敵を倒した武器（' + HEIR_KC + '体以上）を炉で溶かすと、その<b>魂を同じ形の新しい武器</b>に受け継がせられる。<br>名前が「二代目」「三代目」…と重なり、代を重ねるほど強くなる（1代ごとに威力+5%、いちばん強い付与効果と倒した数も受け継ぐ）。'];
 OPENERS.push({ key: 'heir', ready: () => !!S.ending });
 let HEIR = { a: 0, b: 0 };
-const heirOld = i => !isDeep(i) && (i.kc || 0) >= HEIR_KC && W[i.w].kind !== 'junk';
+const heirOld = i => !lockedW(i) && (i.kc || 0) >= HEIR_KC && W[i.w].kind !== 'junk';
 const heirAtk = inst => 1 + 0.05 * Math.max(0, (inst.gen || 1) - 1);
 function inherit() {
   const a = S.inv.find(x => x.u === HEIR.a);
@@ -6582,7 +6593,7 @@ function eqTapItem(cat, id) {
     const k = ARM[a.id].kind;
     if (s === k || s === null) {
       const on_ = S.wear[k] === a.u;
-      show('<div class="row">' + img(ARM[a.id].img, 56) + '<div class="grow"><b>' + ARM[a.id].n + '</b> ' + rankBadge(a.r) + '<br><span class="small">' + GEAR_NAME[k] + '</span></div></div>' + gearStats(a), [[on_ ? '外す' : '身につける', () => { S.wear[k] = on_ ? 0 : a.u; EQ.slot = null; save(); render(); }, 'on'], ['閉じる', null]]);
+      show('<div class="row">' + img(ARM[a.id].img, 56) + '<div class="grow"><b>' + ARM[a.id].n + '</b> ' + rankBadge(a.r) + '<br><span class="small">' + GEAR_NAME[k] + '</span></div></div>' + gearStats(a), [[on_ ? '外す' : '身につける', () => { S.wear[k] = on_ ? 0 : a.u; EQ.slot = null; save(); render(); }, 'on'], [a.fav ? '♥ お気に入りを外す' : '♡ お気に入りにする', () => { toggleArmFav(a.u); render(); }], ['閉じる', null]]);
     }
     return;
   }
@@ -6603,12 +6614,12 @@ function eqTapItem(cat, id) {
 function eqGrid(cat) {
   if (cat === 'weapon') {
     const list = narrow(S.inv.slice(), 'wpn', READ_WPN).sort((a, b) => S.equip.includes(b.u) - S.equip.includes(a.u) || power(b) - power(a));
-    return filterBar(S.inv, 'wpn', READ_WPN) + (list.length ? '' : NONE_MATCH) + '<div class="eqgrid">' + list.map(i => '<button class="eqc' + (S.equip.includes(i.u) ? ' on' : '') + '" ' + on(() => eqTapItem('weapon', i.u)) + '>' + img(W[i.w].img, 44) + '<i style="background:' + RCOL[Math.min(6, i.r)] + '"></i>' + (S.equip.includes(i.u) ? '<b>' + (S.equip.indexOf(i.u) + 1) + '</b>' : '') + (i.soul ? '<u>魂</u>' : '') + '</button>').join('') + '</div>';
+    return filterBar(S.inv, 'wpn', READ_WPN) + (list.length ? '' : NONE_MATCH) + '<div class="eqgrid">' + list.map(i => '<button class="eqc' + (S.equip.includes(i.u) ? ' on' : '') + '" ' + on(() => eqTapItem('weapon', i.u)) + '>' + img(W[i.w].img, 44) + '<i style="background:' + RCOL[Math.min(6, i.r)] + '"></i>' + (S.equip.includes(i.u) ? '<b>' + (S.equip.indexOf(i.u) + 1) + '</b>' : '') + (i.soul ? '<u>魂</u>' : '') + (i.fav ? '<em>♥</em>' : '') + '</button>').join('') + '</div>';
   }
   if (cat === 'armor') {
     const k = EQ.slot === 'body' || EQ.slot === 'charm' ? EQ.slot : null;
     const list = S.armor.filter(a => !k || ARM[a.id].kind === k).sort((a, b) => b.r - a.r);
-    return (list.length ? '<div class="eqgrid">' + list.map(a => '<button class="eqc' + (S.wear[ARM[a.id].kind] === a.u ? ' on' : '') + '" ' + on(() => eqTapItem('armor', a.u)) + '>' + img(ARM[a.id].img, 44) + '<i style="background:' + RCOL[a.r] + '"></i></button>').join('') + '</div>' : '<div class="card small">防具はまだないよ。</div>') + '<button class="small" style="width:100%;margin-top:6px" ' + on(() => go('armory')) + '>防具の台へ</button>';
+    return (list.length ? '<div class="eqgrid">' + list.map(a => '<button class="eqc' + (S.wear[ARM[a.id].kind] === a.u ? ' on' : '') + '" ' + on(() => eqTapItem('armor', a.u)) + '>' + img(ARM[a.id].img, 44) + '<i style="background:' + RCOL[a.r] + '"></i>' + (a.fav ? '<em>♥</em>' : '') + '</button>').join('') + '</div>' : '<div class="card small">防具はまだないよ。</div>') + '<button class="small" style="width:100%;margin-top:6px" ' + on(() => go('armory')) + '>防具の台へ</button>';
   }
   if (cat === 'shield') {
     const list = g2().shields.slice().sort((a, b) => b.r - a.r);
@@ -6637,7 +6648,7 @@ function equipBody() {
   const cats = EQ_CATS();
   if (!cats.some(c => c[0] === EQ.cat)) EQ.cat = 'weapon';
   const ctabs = '<div class="eqtabs">' + cats.map(([k, n]) => '<button class="' + (EQ.cat === k ? 'on' : '') + '" ' + on(() => { EQ.cat = k; if (EQ.slot && !(k === 'weapon' ? EQ.slot.startsWith('w') : k === 'armor' ? EQ.slot === 'body' || EQ.slot === 'charm' : EQ.slot === k)) EQ.slot = null; render(); }) + '>' + n + '</button>').join('') + '</div>';
-  const extra = EQ.cat === 'weapon' ? (isOpen('mastery') ? '<button class="small" style="width:100%;background:#ffe9c0;margin-bottom:6px" ' + on(mastList) + '>武器種の熟練</button>' : '') + '<div class="small">刻印石 ' + S.stone + '　数字＝持っていく順</div>' : '';
+  const extra = (isOpen('notice') ? '<button class="small" style="width:100%;margin-bottom:6px;background:#dff4ff" ' + on(recommendGear) + '>おすすめ装備（次の主の弱点に合わせる）</button>' : '') + (EQ.cat === 'weapon' ? (isOpen('mastery') ? '<button class="small" style="width:100%;background:#ffe9c0;margin-bottom:6px" ' + on(mastList) + '>武器種の熟練</button>' : '') + '<div class="small">刻印石 ' + S.stone + '　数字＝持っていく順・♥＝お気に入り</div>' : '');
   return frame + ctabs + extra + eqGrid(EQ.cat);
 }
 // ---------- the smith wears what is equipped: the big picture on the gear screen and the small walking figure ----------
@@ -6791,7 +6802,7 @@ function sysOf(type, b, g, d) {
 }
 function autoFill() {
   const t = F.type;
-  const precious = m => !!(m.src || m.ra !== undefined || roadNeed(m));
+  const precious = m => !!(m.src || m.ra !== undefined || roadNeed(m) || (typeof wishReserved === 'function' && wishReserved(m)));
   const pool = (code, soft) => DATA.M.filter(m => have(m.id) > 0 && m.s.includes(code) && (soft || !precious(m)));
   const secretFor = new Set(Object.values(W).filter(w => w.kind === 'secret' && w.t === t).map(w => w.b + '|' + w.d));
   const pick = soft => {
@@ -6836,6 +6847,285 @@ function autoFill() {
   const res = resolve(F.type, F.slots.slice(0, slotCount()));
   tip(fresh_ ? (res && W[res.id].kind === 'secret' ? '秘伝の気配！ 新しい武器の素材を置いたよ' : '新しい武器ができる素材を置いたよ') : 'この武器種で新しく作れる物はないみたい。いちばん強くなる素材を置いたよ');
 }
+// ---------- ease of play: favourites, wish list, what to do next, notices, gathering everything, shortcuts, gear advice, the map of features, tidying ----------
+
+// ===== favourites =====
+function toggleFav(u) { const i = S.inv.find(x => x.u === u); if (!i) return; i.fav = i.fav ? undefined : 1; if (!i.fav) delete i.fav; save(); }
+function toggleArmFav(u) { const a = S.armor.find(x => x.u === u); if (!a) return; if (a.fav) delete a.fav; else a.fav = 1; save(); }
+
+// ===== wish list: weapons picked in the weapon book =====
+const WL_MAX = 8;
+const wl = () => { S.wl = (Array.isArray(S.wl) ? S.wl : []).filter(id => W[id] && ['secret', 'sys', 'plain'].includes(W[id].kind)).slice(0, WL_MAX); return S.wl; };
+const wished = id => wl().includes(id);
+function toggleWish(id) {
+  const l = wl();
+  if (l.includes(id)) S.wl = l.filter(x => x !== id);
+  else if (l.length >= WL_MAX) { tip('ほしい物リストは' + WL_MAX + '本までだよ'); return; }
+  else l.push(id);
+  save();
+  render();
+}
+// what a wished weapon needs: exact materials for a secret, a condition for the others
+function wishNeeds(id) {
+  const w = W[id];
+  if (w.kind === 'secret') {
+    const h = S.dex[id] ? 2 : S.hints[id] || 0;
+    return [{ slot: '刃', id: h >= 1 ? w.b : null }, { slot: '柄', any: '柄に使える素材ならなんでも' }, { slot: '装飾', id: h >= 2 ? w.d : null }];
+  }
+  const el = w.el || '';
+  const r = w.r;
+  const cand = DATA.M.filter(m => !m.src && m.s.includes('b') && (el ? m.el === el : !m.el) && m.r === r && !rareHidden(m));
+  return [{ slot: '刃', cond: (el ? el + '属性' : '属性なし') + '・' + RANKS[r], cand }, { slot: '柄', cond: RANKS[r] + 'の柄' + (el ? '（' + el + 'だとなお良い）' : '') }, { slot: '装飾', cond: RANKS[r] + 'の装飾' }];
+}
+// materials kept back for the wish list (secrets only: they need those exact pieces)
+function wishKeep() {
+  const keep = {};
+  wl().forEach(id => wishNeeds(id).forEach(n => { if (n.id) keep[n.id] = (keep[n.id] || 0) + 1; }));
+  return keep;
+}
+const wishReserved = m => (wishKeep()[m.id] || 0) > 0;
+// where a material can be found, hiding what is not reachable yet
+function whereText(id) {
+  const m = M[id];
+  const out = [];
+  AREAS.forEach((a, i) => {
+    const s = wishStage(i, id);
+    if (s < 0) return;
+    if (!unlocked(i)) out.push('？？？（まだ行けない土地）');
+    else if (Math.min(LAST, S.depth[i]) < s) out.push(a.n + '：深さ？？？（もっと奥へ進むと分かる）');
+    else out.push('◆ ' + a.n + '：深さ' + (s + 1) + '〜');
+  });
+  if (BOSS_DROP[m.n]) out.push(BOSS_DROP[m.n]);
+  if (m.src) out.push('特別な手に入れ方（素材の説明を見てね）');
+  return [...new Set(out)];
+}
+// the areas that hold something on the wish list, for stars on the map
+function wishAreas() {
+  const set = new Set();
+  wl().forEach(id => wishNeeds(id).forEach(n => {
+    const ids = n.id ? [n.id] : (n.cand || []).map(m => m.id);
+    ids.forEach(mid => AREAS.forEach((a, i) => { const s = wishStage(i, mid); if (s >= 0 && unlocked(i) && Math.min(LAST, S.depth[i]) >= s) set.add(i); }));
+  }));
+  return set;
+}
+function wishCard(id) {
+  const w = W[id];
+  const known = S.dex[id];
+  const needs = wishNeeds(id);
+  const line = n => {
+    if (n.any) return '<div>' + n.slot + '：' + n.any + '</div>';
+    if (n.cond) return '<div>' + n.slot + '：' + n.cond + (n.cand ? '<br><span style="color:#6a5a40">例：' + (n.cand.length ? n.cand.slice(0, 3).map(m => matLink(m.id)).join(' ') : '？？？') + '</span>' : '') + '</div>';
+    if (!n.id) return '<div>' + n.slot + '：？？？（図鑑のヒントで分かる）</div>';
+    const ok = have(n.id) >= 1;
+    return '<div>' + n.slot + '：' + matLink(n.id) + ' ' + (ok ? '<b style="color:#23724a">✓ 持っている（取っておく）</b>' : '<span>' + whereText(n.id).join('／') + '</span>') + '</div>';
+  };
+  const ready = needs.every(n => n.any || n.cond || (n.id && have(n.id) >= 1));
+  return '<div class="card"><div class="row">' + '<img src="' + w.img + '" alt="" style="width:48px;height:48px;' + (known ? '' : 'filter:brightness(0);opacity:.5') + '">' + '<div class="grow small"><b>' + (known ? w.n : '？？？の' + TNAME[w.t]) + '</b>' + (w.kind === 'secret' ? '　秘伝' : '') + '<br>' + elName(w.el) + '・' + RANKS[w.r] + (known ? '（作ったことがある）' : '') + '</div><button class="small" ' + on(() => toggleWish(id)) + '>外す</button></div><div class="small" style="text-align:left">' + needs.map(line).join('') + '</div>' +
+    (w.kind === 'secret' && ready ? '<button class="on small" style="width:100%;margin-top:4px" ' + on(() => { const g = DATA.M.filter(m => have(m.id) > 0 && m.s.includes('g')).sort((a, b) => a.r - b.r)[0]; if (!g) { tip('柄の素材がないよ'); return; } F = { type: w.t, slots: [w.b, g.id, w.d, null], pick: 3 }; go('forge'); }) + '>鍛冶の画面に素材を置く</button>' : '') + '</div>';
+}
+SCREENS.wish = () => head('ほしい物リスト', 'dex', wl().length + ' / ' + WL_MAX) + '<div class="card small">図鑑で武器をタップして「ほしい物リストに入れる」。秘伝に要る素材は取っておかれ（おまかせ・整理で使わない）、取れる場所は地図に◆で出る。</div>' + (wl().length ? wl().map(wishCard).join('') : '<div class="card small">まだ何も入っていないよ。</div>');
+function dexWeapon(id) {
+  const w = W[id];
+  const known = S.dex[id];
+  const can = ['secret', 'sys', 'plain'].includes(w.kind);
+  show('<div style="align-self:center"><img src="' + w.img + '" alt="" style="width:96px;height:96px;' + (known ? '' : 'filter:brightness(0);opacity:.5') + '"></div><div style="font-size:17px">' + (known ? w.n : '？？？の' + TNAME[w.t]) + '</div><div class="small">' + TNAME[w.t] + '・' + elName(w.el) + '・' + RANKS[w.r] + '</div>', (can ? [[wished(id) ? 'ほしい物リストから外す' : 'ほしい物リストに入れる', () => toggleWish(id), 'on']] : []).concat(wl().length ? [['ほしい物リストを見る', () => go('wish')]] : [], [['とじる', null]]));
+}
+
+// ===== notices and what to do next =====
+function notices() {
+  const out = [];
+  const add = (pri, t, fn) => out.push({ pri, t, fn });
+  try {
+    if (workers && workers().ready) add(9, '採集係が帰ってきた', () => collectAll());
+    if (S.beds && S.beds.some(b => b && b.at <= Date.now())) add(8, '薬草畑で収穫できる', () => collectAll());
+    if (typeof stallReady === 'function' && stallReady()) add(8, '露店の武器が売れた', () => collectAll());
+    ROADS.forEach((r, i) => { if (r && !S.road[i] && roadReady(i)) add(10, AREAS[NEXT[i]] ? AREAS[NEXT[i]].n + 'への道が作れる' : '道が作れる', () => go('map', { sel: i })); });
+    if (typeof finalOpen === 'function' && finalOpen() && !S.ending) add(10, '災厄の座へ挑める', () => go('map'));
+    if (isOpen('tales')) taleAreas().forEach(a => { if (taleReady(a)) add(9, '物語「' + TALES[a].eps[taleStep(a)][0] + '」を報告できる', () => go('tales')); else if (taleOpen(a) && (tale().seen[a] || 0) <= taleStep(a)) add(5, AREAS[a].n + 'の新しい物語', () => go('tales')); });
+    if (typeof rivalNews === 'function' && rivalNews()) add(6, '黒鉄工房から挑戦状が届いている', () => go('rival'));
+    if (isOpen('memory')) MEMS.forEach((m, k) => { if (memReady(m, k)) add(7, '欠片の記憶「其の' + (k + 1) + '」を思い出せる', () => go('memory')); });
+    if (isOpen('evo')) S.inv.forEach(i => { if (evoReady(i)) add(7, wname(i) + 'を進化させられる', () => detail(i.u)); });
+    if (window.G2_READY && isOpen('ring')) Object.entries(RINGS).forEach(([k, r]) => { if (!g2().rings.includes(k) && ringGem(r) && S.gold >= r.gold) add(4, r.n + 'が作れる', () => go('gear2')); });
+    if (window.G2_READY && isOpen('cook') && !g2().meal) add(2, '料理を食べると冒険が楽になる', () => go('cook'));
+    wl().forEach(id => { const w = W[id]; if (w.kind === 'secret' && !S.dex[id] && wishNeeds(id).every(n => n.any || (n.id && have(n.id) >= 1))) add(8, 'ほしい物「' + (S.dex[id] ? w.n : '？？？の' + TNAME[w.t]) + '」の素材がそろった', () => go('wish')); });
+    if (isOpen('heir')) { const old = S.inv.find(i => heirOld(i) && !i.fav && S.inv.some(x => x !== i && W[x.w].t === W[i.w].t && !lockedW(x) && x.r > i.r)); if (old) add(3, wname(old) + 'の魂を受け継がせられる', () => go('heir')); }
+  } catch (e) { /* a notice that cannot be checked yet is skipped */ }
+  return out.sort((a, b) => b.pri - a.pri);
+}
+let NOTE_CACHE = { t: 0, list: [] };
+const noticeList = () => { if (Date.now() - NOTE_CACHE.t > 1000) NOTE_CACHE = { t: Date.now(), list: notices() }; return NOTE_CACHE.list; };
+UNL.notice = ['お知らせ箱', '右上に<b>お知らせ</b>ボタンができたよ。報告できる依頼・作れる物・受け取れる物などがまとめて見られる。<br>町の上には、いまいちばんおすすめの<b>「次にやること」</b>が1行出る。タップするとその画面へ。'];
+OPENERS.push({ key: 'notice', ready: () => S.bosses[0] > 0 });
+function nextBar() {
+  const el = $('#next');
+  if (!el) return;
+  if (window.CAME_BACK && !R && screen === 'home' && !modal.classList.contains('show') && isOpen('notice')) { window.CAME_BACK = 0; if ((workers && workers().ready) || (S.beds && S.beds.some(b => b && b.at <= Date.now())) || (typeof stallReady === 'function' && stallReady())) collectAll(); }
+  const on_ = isOpen('notice') && screen === 'home' && !(typeof arenaOn === 'function' && arenaOn());
+  const list = on_ ? noticeList() : [];
+  el.style.display = list.length ? 'block' : 'none';
+  const html = list.length ? '<b>次</b> ' + list[0].t + (list.length > 1 ? '　<span class="small">ほか' + (list.length - 1) + '件</span>' : '') : '';
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  const bell = $('#bell');
+  if (bell) {
+    bell.style.display = isOpen('notice') ? 'inline-block' : 'none';
+    const bh = 'お知らせ' + (list.length || (isOpen('notice') && noticeList().length) ? '<b>' + noticeList().length + '</b>' : '');
+    if (bell.dataset.html !== bh) { bell.dataset.html = bh; bell.innerHTML = bh; }
+  }
+}
+SCREENS.notice = () => {
+  NOTE_CACHE.t = 0;
+  const list = noticeList();
+  return head('お知らせ', 'home') + (list.some(n => /採集係|薬草畑|露店/.test(n.t)) ? '<button class="on" style="width:100%;height:50px;margin-bottom:6px" ' + on(collectAll) + '>まとめて受け取る</button>' : '') +
+    (list.length ? list.map((n, k) => '<button class="card" style="width:100%;text-align:left;display:block" data-note="' + k + '">' + (n.pri >= 8 ? '<b style="color:#d2452f">●</b> ' : '・') + n.t + '</button>').join('') : '<div class="card small">いまお知らせはないよ。</div>');
+};
+AFTER.notice = () => { const list = NOTE_CACHE.list; document.querySelectorAll('[data-note]').forEach(b => { b.onclick = () => { const n = list[+b.dataset.note]; if (n) { Sound.play('tap'); n.fn(); } }; }); };
+
+// ===== gather everything that is waiting =====
+function collectAll() {
+  const lines = [];
+  let any = false;
+  if (S.beds) {
+    const got = {};
+    S.beds.forEach((b, i) => { const h = harvest(i); if (h) { got[h] = (got[h] || 0) + HERBS[h].yield; plant(i, h); any = true; } });
+    Object.entries(got).forEach(([h, n]) => lines.push(HERBS[h].n + ' +' + n));
+  }
+  if (S.stall) {
+    let gold = 0;
+    S.stall.forEach((x, slot) => { if (x && x.at <= Date.now()) { const g = stallPrice(x.inst, x.price); gold += g; S.gold += g; S.cnt.sold++; S.stall[slot] = null; any = true; } });
+    if (gold) lines.push('露店の売り上げ ' + gold + '金');
+  }
+  save();
+  const disp = workers && workers().ready;
+  if (disp) { collect(); if (lines.length) setTimeout(() => tip(lines.join('・')), 300); return; }
+  if (any) { Sound.play('get'); show('<div>まとめて受け取った</div><div class="card small" style="text-align:left">' + lines.map(l => '<div>・' + l + '</div>').join('') + '</div>'); render(); }
+  else tip('受け取れる物はまだないよ');
+}
+
+// ===== shortcuts in the workshop =====
+function quickForge() {
+  autoFill();
+  if (!canForge()) return;
+  craft(null);
+}
+const forgeShortcuts = () => isOpen('auto') ? '<div class="g3" style="margin-bottom:6px"><button class="small" style="background:#d8f0ff" ' + on(quickForge) + '>おまかせで打つ</button><button class="small" ' + on(() => go('bag')) + '>装備</button>' + (window.G2_READY && isOpen('cook') ? '<button class="small" ' + on(() => go('cook')) + '>料理</button>' : '<button class="small" ' + on(() => go('wish')) + '>ほしい物</button>') + '</div>' : '';
+
+// ===== gear advice for the next lord =====
+function nextTarget() {
+  const a = ORDER.find(x => unlocked(x) && !S.bosses[x]);
+  const area = a === undefined ? ORDER.filter(unlocked).slice(-1)[0] : a;
+  const st = Math.min(LAST, S.depth[area]);
+  return { area, boss: AREAS[area].stages[st].boss };
+}
+function bestGear() {
+  const { area, boss } = nextTarget();
+  const weak = weakOf(boss.el);
+  const score = i => power(i) * (W[i.w].el === weak || i.el2 === weak ? 1.3 : 1) * (W[i.w].kind === 'junk' ? 0.1 : 1);
+  const ws = S.inv.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
+  const els = ws.map(i => W[i.w].el);
+  const pickArm = (kind, el) => S.armor.filter(a => ARM[a.id].kind === kind).sort((a, b) => (b.r - a.r) || ((ARM[b.id].el === el) - (ARM[a.id].el === el)))[0];
+  const mainEl = els.sort((a, b) => els.filter(x => x === b).length - els.filter(x => x === a).length)[0];
+  let body = isOpen('armor') ? pickArm('body', mainEl) : null;
+  let charm = isOpen('armor') ? pickArm('charm', body ? ARM[body.id].el : mainEl) : null;
+  // a matching pair of the same rank wins over a mismatched one
+  if (body && charm && ARM[body.id].el !== ARM[charm.id].el) { const c2 = S.armor.find(a => ARM[a.id].kind === 'charm' && ARM[a.id].el === ARM[body.id].el && a.r >= charm.r); if (c2) charm = c2; }
+  const sh = window.G2_READY && isOpen('shield') ? g2().shields.slice().sort((a, b) => (b.r - a.r) || ((b.el === (body && ARM[body.id].el)) - (a.el === (body && ARM[body.id].el))))[0] : null;
+  return { area, boss, weak, ws, body, charm, sh };
+}
+function recommendGear() {
+  const g = bestGear();
+  const rows = '<div class="small" style="text-align:left">次の相手：<b>' + g.boss.n + '</b>（' + AREAS[g.area].n + '・' + elName(g.boss.el) + '）弱点 <b>' + g.weak + '</b></div>' +
+    '<div class="row" style="justify-content:center;gap:6px">' + g.ws.map(i => img(W[i.w].img, 44)).join('') + '</div><div class="small">' + g.ws.map(wname).join('・') + '</div>' +
+    '<div class="small">' + [g.body && ARM[g.body.id].n, g.charm && ARM[g.charm.id].n, g.sh && shieldName(g.sh)].filter(Boolean).join('・') + '</div>';
+  show('<div style="font-size:17px">おすすめ装備</div>' + rows, [['この装備にする', () => {
+    S.equip = g.ws.map(i => i.u);
+    if (g.body) S.wear.body = g.body.u;
+    if (g.charm) S.wear.charm = g.charm.u;
+    if (g.sh) g2().wear.shield = g.sh.u;
+    save();
+    render();
+    tip('おすすめ装備にしたよ');
+  }, 'on'], ['やめる', null]]);
+}
+
+// ===== the map of features =====
+const WHERE = {
+  armor: '工房の防具の台', fuel: '鍛冶の燃料の枠', quench: '鍛冶の焼き入れの枠', evo: '持ち物の武器の詳しい画面', tengai: '鍛冶の画面の天の炉', dungeon: '町の地下宮', tales: '依頼カウンター', memory: '鍛冶の画面の下', rival: '依頼カウンター',
+  dream: '地図の下', core: '叩いて打つ', dummy: '鍛冶の画面の下', cook: '調合小屋', ring: '防具の台の「盾・指輪」', dye: '鍛冶の画面の下', shield: '防具の台の「盾・指輪」', soul: '武器の詳しい画面', set: '防具の台', morph: '鍛冶の画面の下', heir: '鍛冶の画面の下',
+  auto: '鍛冶の画面', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
+};
+SCREENS.features = () => {
+  const keys = [...new Set(OPENERS.map(o => o.key))].filter(k => UNL[k] && !k.startsWith('it_') && !['part2', 'part2end'].includes(k));
+  const got = keys.filter(k => S.unl[k]).length;
+  return head('機能の一覧', 'manual', got + ' / ' + keys.length) + '<div class="card small">解放した機能と、どこから開くか。まだの物は？？？。</div>' +
+    keys.map(k => S.unl[k] ? '<div class="card small row"><div class="grow"><b>' + UNL[k][0] + '</b>' + (WHERE[k] ? '<br>場所：' + WHERE[k] : '') + '</div><button class="small" ' + on(() => show('<div><b>' + UNL[k][0] + '</b></div><div class="small" style="text-align:left">' + UNL[k][1] + '</div>')) + '>説明</button></div>' : '<div class="card small" style="opacity:.6">？？？</div>').join('');
+};
+
+// ===== tidying materials: a checklist for each step =====
+const TIDY_PRICE = [0, 2, 5, 10, 20, 40, 80];
+let TIDY = null;
+function tidyPlan() {
+  const top = Math.max(1, ...ORDER.filter(unlocked).map(a => regRank(a)).filter(n => n <= 6));
+  const keep = wishKeep();
+  const made = new Set(RECIPES.map(r => r[0]));
+  const safe = m => !made.has(m.n) && !m.src && m.ra === undefined && !m.sky && m.dun === undefined && !roadNeed(m) && !keep[m.id] && !BOSS_DROP[m.n];
+  const proc = RECIPES.map(([out, ins]) => {
+    const n = Math.min(...ins.map(([k, c]) => Math.floor(Math.max(0, have(MID[k]) - (keep[MID[k]] || 0) - (roadNeed(M[MID[k]]) ? 99 : 0) - (M[MID[k]].r <= top - 2 ? 0 : 3)) / c)));
+    return { out, ins, n: Math.max(0, Math.min(n, 20)), on: n > 0 };
+  }).filter(p => p.n > 0);
+  const sell = DATA.M.filter(m => have(m.id) > 3 && m.r <= top - 2 && safe(m)).map(m => ({ id: m.id, n: have(m.id) - 3, max: have(m.id), on: true }));
+  return { step: 0, proc, sell };
+}
+function tidyGo() { TIDY = tidyPlan(); go('tidy'); }
+function tidyRun() {
+  if (!TIDY) return;
+  if (TIDY.step === 0) {
+    TIDY.proc.filter(p => p.on).forEach(p => {
+      const kp = wishKeep();
+      const n = Math.min(p.n, ...p.ins.map(([k, c]) => Math.floor(Math.max(0, have(MID[k]) - (kp[MID[k]] || 0)) / c)));
+      if (n <= 0) return;
+      p.ins.forEach(([k, c]) => { S.mats[MID[k]] -= c * n; });
+      addMat(MID[p.out], n);
+    });
+    save();
+    const left = tidyPlan();
+    TIDY = { step: 1, proc: [], sell: left.sell };
+    render();
+    return;
+  }
+  let gold = 0;
+  TIDY.sell.filter(s => s.on).forEach(s => { const n = Math.min(s.n, have(s.id)); if (n <= 0) return; S.mats[s.id] -= n; gold += n * TIDY_PRICE[M[s.id].r]; });
+  S.gold += gold;
+  trimAllTraits();
+  save();
+  TIDY = null;
+  go('bag', { tab: 'mat' });
+  Sound.play('get');
+  show('<div>素材を整理した</div><div class="small">売り上げ ' + gold + '金</div>');
+}
+SCREENS.tidy = () => {
+  if (!TIDY) TIDY = tidyPlan();
+  const T = TIDY;
+  const step = (list, row) => list.length ? list.map(row).join('') : '<div class="card small">この段階でやることはないよ。</div>';
+  const ctrl = (o, max) => '<button class="small" style="min-width:36px" ' + on(() => { o.n = Math.max(1, o.n - 1); render(); }) + '>−</button><b style="min-width:28px;text-align:center;display:inline-block">' + o.n + '</b><button class="small" style="min-width:36px" ' + on(() => { o.n = Math.min(max, o.n + 1); render(); }) + '>＋</button>';
+  const chk = o => '<button class="small' + (o.on ? ' on' : '') + '" style="min-width:44px" ' + on(() => { o.on = !o.on; render(); }) + '>' + (o.on ? '✓' : '　') + '</button>';
+  const body = T.step === 0
+    ? '<div class="card small"><b>1. 加工</b>　余っている素材を上位素材にまとめる。チェックと数を変えられる。</div>' + step(T.proc, p => '<div class="card row small">' + chk(p) + img(M[MID[p.out]].img, 32) + '<div class="grow"><b>' + p.out + '</b><br>' + p.ins.map(([k, c]) => k + '×' + c).join('＋') + '</div>' + ctrl(p, 20) + '</div>')
+    : '<div class="card small"><b>2. 売る</b>　今の土地より2段以上低い素材を、各3個残して売る。道づくり・ほしい物・珍しい素材・主の落とし物・加工した素材は入らない。</div>' + step(T.sell, s => '<div class="card row small">' + chk(s) + img(M[s.id].img, 32) + '<div class="grow"><b>' + M[s.id].n + '</b>　' + RANKS[M[s.id].r] + '<br>持っている ' + have(s.id) + '・1個 ' + TIDY_PRICE[M[s.id].r] + '金</div>' + ctrl(s, s.max) + '</div>') +
+      '<div class="small">売り上げの見込み：' + T.sell.filter(s => s.on).reduce((g, s) => g + s.n * TIDY_PRICE[M[s.id].r], 0) + '金</div>';
+  return head('素材の整理', 'bag', (T.step + 1) + ' / 2') + body +
+    '<div class="g2" style="margin-top:8px"><button class="on" style="height:52px" ' + on(tidyRun) + '>' + (T.step === 0 ? '加工して次へ' : '売って終わる') + '</button><button style="height:52px" ' + on(() => { if (T.step === 0) { TIDY = { step: 1, proc: [], sell: tidyPlan().sell }; render(); } else { TIDY = null; go('bag', { tab: 'mat' }); } }) + '>' + (T.step === 0 ? '加工しないで次へ' : 'やめる') + '</button></div>';
+};
+UNL.tidy = ['素材の整理', '持ち物の素材タブに<b>素材の整理</b>ボタンができたよ。<br>余った素材を①上位素材に加工、②低い素材を売る、の順に<b>チェックリスト</b>で確かめながら片付けられる。'];
+OPENERS.push({ key: 'tidy', ready: () => unlocked(7) });
+UNL.wish = ['ほしい物リスト', '図鑑で武器をタップすると<b>ほしい物リスト</b>に入れられるようになったよ。<br>秘伝に要る素材は取っておかれ、取れる場所は地図に<b>◆</b>で出る。まだ行けない場所は？？？のまま。<br>武器と防具には<b>お気に入り</b>もつけられる。お気に入りは売ったり、渡したり、溶かしたりできない。'];
+OPENERS.push({ key: 'wish', ready: () => (S.crafted || 0) >= 5 });
+MANUAL.push(['ほしい物リスト・お気に入り', '図鑑で武器をタップ→「ほしい物リストに入れる」（' + WL_MAX + '本まで）。秘伝は刃と装飾の素材を1つずつ取っておく（おまかせ・整理で使わない）。取れる場所は地図に◆、まだ行けない場所や届かない深さは？？？。お気に入りは武器や防具の詳しい画面から。お気に入りは売る・分解・依頼で渡す・溶かす・合わせるができない。', 'wish']);
+MANUAL.push(['お知らせ・次にやること', '右上のお知らせボタンで、報告できる依頼・作れる物・受け取れる物の一覧。町の上の「次」の帯は、いちばんおすすめの1件。採集係・薬草畑・露店は「まとめて受け取る」で一度に。', 'notice']);
+MANUAL.push(['おすすめ装備', '装備画面の「おすすめ装備」で、次に戦う主の弱点を考えた武器3本と防具・盾に付け替える。', 'notice']);
+MANUAL.push(['素材の整理', '持ち物の素材タブから。①加工 ②売る の順にチェックリストで確かめて実行。', 'tidy']);
+
+$('#bell').onclick = () => { Sound.play('tap'); go('notice'); };
+$('#next').onclick = () => { const n = noticeList()[0]; if (n) { Sound.play('tap'); n.fn(); } };
 render();
 checkGoals();
 initCloud();
