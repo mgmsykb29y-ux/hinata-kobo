@@ -5046,10 +5046,10 @@ const UNL = {
 };
 const count = (n, need) => [Math.min(n, need), need];
 const GOALS = [
-  { id: 'g1', ch: '炉に火を入れる', t: '武器を1本打とう', how: '工房の炉と設計図台で打てる', c: () => count(S.crafted, 1) },
+  { id: 'g1', ch: '炉に火を入れる', t: '武器を1本打とう', how: '工房の炉と設計図台で打てる', c: () => count(S.crafted, 1), un: 'gate' },
   { id: 'sec1', t: '秘伝武器を1本見つけよう', how: '手帳に作り方の分かる秘伝がひとつある（緑青鉱と木漏れ日の雫で剣）', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 1), un: 'shop' },
   { id: 'g3', ch: '最初の依頼', t: '依頼人に武器を届けよう', how: '工房の依頼カウンターで注文を聞く', c: () => count(S.made, 1), un: 'entrust' },
-  { id: 'g7', t: '森の深さ1の強敵を倒そう', how: '冒険の地図で「強敵を託す」か、自分で戦う', c: () => count(S.depth[0], 1), un: 'gate' },
+  { id: 'g7', t: '森の深さ1の強敵を倒そう', how: '冒険の地図で「強敵を託す」か、自分で戦う', c: () => count(S.depth[0], 1) },
   { id: 'good1', ch: '腕を上げる', t: '「優」以上の出来で打とう', how: '「叩いて打つ」で3つの段をていねいに', c: () => count(+S.gradeBest || 0, 2), un: 'daily' },
   { id: 'g4', t: '武器を合わせて6本打とう', how: '素材の組み合わせを変えてみよう', c: () => count(S.crafted, 6), un: 'night' },
   
@@ -9308,6 +9308,7 @@ setInterval(() => {
   }
 }, 1500);
 function cut6Migrate(s) {
+  if ((+s.crafted || 0) > 0) { s.unl = s.unl || {}; s.unl.gate = 1; }
   if (s.cut6) return;
   s.cut6 = 1;
   if ((+s.crafted || 0) > 0) { s.goal = -1; s.chSeen = 999; }
