@@ -1090,9 +1090,10 @@ document.addEventListener('click', e => {
 });
 const SCREEN_KEY = { relic: 'relic', reforge: 'relic', dungeon: 'dungeon', dive: 'dungeon', legend: 'dungeon', socket: 'dungeon', armory: 'armor', tengai: 'tengai', inner: 'inner', inwork: 'inner', weekly: 'weekly', map: 'gate', shop: 'shop', order: 'order', trade: 'trade', pray: 'pray', garden: 'garden', brew: 'pot', inn: 'daily', quests: 'quests', black: 'black', facility: 'facility', tent: 'workers', fuse: 'fuse', stall: 'stall', build: 'town' };
 function go(s, a = {}) {
+  if (s === 'home' && !R && window.C10_READY) s = 'hubf';
   if (!isOpen(SCREEN_KEY[s])) { closeModal(); locked(); return; }
   // no forging or setting out while still in the wild
-  if (R && R.field && !R.dun && screen !== 'battle' && ['map', 'forge', 'clients', 'quests', 'tent', 'garden', 'fuse', 'stall', 'build', 'dungeon', 'legend', 'relic', 'reforge', 'inner', 'inwork', 'weekly', 'finale', 'armory', 'tengai', 'order', 'trade', 'pray', 'dream', 'rival', 'tales', 'memory', 'dummy', 'dye', 'morph', 'heir', 'cook', 'gear2'].includes(s)) { closeModal(); tip('町に帰ってからにしよう'); return; }
+  if (R && R.field && !R.dun && screen !== 'battle' && ['map', 'forge', 'clients', 'quests', 'tent', 'garden', 'fuse', 'stall', 'build', 'dungeon', 'legend', 'relic', 'reforge', 'inner', 'inwork', 'weekly', 'finale', 'armory', 'tengai', 'order', 'trade', 'pray', 'dream', 'rival', 'tales', 'memory', 'dummy', 'dye', 'morph', 'heir', 'cook', 'gear2', 'hubf', 'hubr'].includes(s)) { closeModal(); tip('町に帰ってからにしよう'); return; }
   stopTimers(); closeModal(); screen = s; arg = a; render(); $('#sheet').scrollTop = 0;
 }
 function render() {
@@ -1100,7 +1101,7 @@ function render() {
   if (!modal.classList.contains('show') || acts.length > 4000) acts = [];
   const home = screen === 'home';
   Sound.music(screen === 'battle' || (home && R && R.ar && (R.ar.sec > SECTIONS || R.ar.room)) ? (isBoss ? 'boss' : 'battle') : screen === 'map' || screen === 'dive' || (home && R && !R.rematch) ? 'field' : FORGE_SCREENS.includes(screen) || (home && !R && P.sc === 'forge') ? 'forge' : 'home');
-  if (Sound.fire) Sound.fire(R && !R.dummy ? 0 : FORGE_SCREENS.includes(screen) ? 0.16 : home && P.sc === 'forge' ? 0.1 : 0);
+  if (Sound.fire) Sound.fire(R && !R.dummy ? 0 : FORGE_SCREENS.includes(screen) ? 0.16 : (home && P.sc === 'forge') || screen === 'hubf' ? 0.1 : 0);
   $('#sheet').style.display = home ? 'none' : 'block';
   app.innerHTML = home ? '' : SCREENS[screen]();
   if (!home && typeof rarDecorate === 'function') rarDecorate(app);
@@ -1147,10 +1148,11 @@ const AFTER = {};
 AFTER.home = () => {
   if (!S.seen.intro) {
     S.seen.town = 1;
+    S.seen.hub2 = 1;
     S.seen.goals = 1;
-    once('intro', 'はじめまして、親方！ ぼくは炉の火の精霊。<br>伝説の剣の欠片を取り戻そう。<br><br><b>タップ</b>か十字キーで歩けるよ。まずは<b>依頼カウンター</b>で注文を聞いて、一本打とう！');
+    once('intro', 'はじめまして、親方！ ぼくは炉の火の精霊。<br>伝説の剣の欠片を取り戻そう。<br><br>まずは下の<b>「鍛冶をする」</b>で、一本打とう！ 依頼人の注文は<b>「依頼」</b>タブから聞けるよ。');
   } else if (S.free && !S.seen.goals) once('goals', '上に<b>目標</b>ができたよ。達成するとごほうびがもらえる。<br><br>今のデータは、これまでの遊び方がそのまま使えるよ。新しい要素がひとつずつ増える流れを最初から楽しむなら、<b>設定</b>の「データを消して最初から」を選んでね。');
-  else once('town', '親方、町ができたよ！ <b>左下の十字キー</b>か画面のタップで歩けるんだ。右上の<b>移動</b>で、どの施設にもすぐ行ける。<br><br>持っていた薬草は<b>回復薬</b>になったよ。調合小屋では戦いの道具も作れる。昼と夜もできたから、<b>説明書</b>も見てね。');
+  else once('hub2', '親方、工房の見せ方が変わったよ！ 下のタブ<b>「工房・冒険・依頼・手帳」</b>から、どこへでも行ける。歩くのは冒険のときだけ。<br><br>持っていた薬草は<b>回復薬</b>になったよ。<b>説明書</b>は「手帳」タブにあるよ。');
 };
 function resetAsk() {
   show('<div>セーブを消して最初からやり直しますか？ 元に戻せません。</div>', [['やめる', null, 'on'], ['消してやり直す', () => { S = fresh(); R = null; save(); place('town', 48, 124, 'down'); go('home'); }]]);
@@ -1719,7 +1721,7 @@ const matGood = (n, gold, crystal) => ({ n, d: '所持 ' + have(MID[n]), img: M[
 SCREENS.shop = () => head('町の商人', 'home', '金 ' + S.gold) + (window.C1_READY ? martRow() : '') + orderRow() + tradeRow() + goods([...(window.C8_READY ? itemGoods() : []), ...(isOpen('fuel') ? [matGood('樫の木炭', 15)] : []), matGood('凡鉄塊', 15), matGood('古樫の枝', 12), matGood('獣皮', 12), matGood('焼き入れ清水', 25), { n: '回復薬', d: '体力を45%回復。所持 ' + (S.items.heal || 0), img: ART.icon.heal, gold: 40, buy: () => { S.items.heal = (S.items.heal || 0) + 1; } }, ...['herb', 'fireherb', 'rockmoss'].map(h => ({ n: HERBS[h].n, d: '調合の材料。所持 ' + S.herbs[h], img: ART.icon[h], gold: h === 'herb' ? 15 : 20, buy: () => { S.herbs[h]++; } })), { n: '結晶', d: '付与効果の再抽選。所持 ' + S.crystal, gold: 180, buy: () => S.crystal++ }]);
 SCREENS.black = () => head('闇市', 'home', '金 ' + S.gold) + (isNight()
   ? talk('ひそひそ… 結晶 ' + S.crystal + ' 持ってるね。ここの品は曰くつきだよ。') + goods([...curseGoods(), matGood('呪われた骨片', 300, 3), matGood('星の欠片', 500, 5), matGood('月長石', 260, 1), matGood('古びた歯車', 90)])
-  : talk('灯りが消えているね。夜になると開くみたい。工房のベッドで眠ると、夜まで時間を進められるよ。'));
+  : talk('灯りが消えているね。夜になると開くみたい。「工房」タブの「眠る」で、夜まで時間を進められるよ。'));
 SCREENS.facility = () => head('工房の設備', 'home', '結晶 ' + S.crystal) + goods([
   ...(GONE.has('workers') ? [] : [{ n: '採集係を雇う', d: 'いま' + S.workers + '人（最大3人）。同時に派遣できる', crystal: S.workers === 1 ? 10 : 20, sold: S.workers >= 3, buy: () => { S.workers++; S.disps.push(null); } },
   { n: '採集小屋', d: '採集係の持ち帰りが増える', crystal: 8, sold: S.fac.gather, buy: () => { S.fac.gather = 1; } }]),
@@ -2538,7 +2540,7 @@ cv.addEventListener('pointerup', e => {
   const q = spots().find(s => x >= s.box.x0 && x <= s.box.x1 && y >= s.box.y0 && y <= s.box.y1);
   P.path = q ? route(q.sx, q.sy) : route(x, y);
 });
-$('#move').onclick = () => { Sound.play('tap'); openMove(); };
+$('#move').onclick = () => { Sound.play('tap'); if (R) show('<div>町へ帰りますか？ 袋の素材は持って帰るよ。</div>', [['帰る', () => endRun(1, '素材を持って帰ったよ'), 'on'], ['続ける', null]]); else openMove(); };
 const TABS = [['工房', () => go('hubf')], ['冒険', () => go('hubv')], ['依頼', () => go('hubr')], ['手帳', () => go('hubb')], ['カバン', () => go('bag')], ['設定', () => go('settings')]];
 $('#tabs').innerHTML = TABS.map(([n], i) => '<button data-t="' + i + '">' + n + '</button>').join('');
 $('#tabs').querySelectorAll('button').forEach(b => { b.onclick = () => { Sound.play('tap'); TABS[+b.dataset.t][1](); }; });
@@ -2819,10 +2821,9 @@ SCREENS.tent = () => {
     (w.ready ? '<button class="on" style="height:58px" ' + on(collect) + '>成果を受け取る</button>' : '') + '<button style="height:52px" ' + on(() => go('map')) + '>地図を開いて派遣する</button>';
 };
 const MANUAL = [
-  ['歩く・調べる', '左下の十字キーか、行きたい場所のタップで歩く。近づくと出る黄色いボタンで調べる。'],
-  ['移動', '右上の緑の「移動」で、開いた施設にすぐ行ける。'],
+  ['下のタブ', '「工房」＝鍛冶と今日の3つ、「冒険」＝地図・塔、「依頼」＝依頼人・展示棚・弟子、「手帳」＝図鑑・名工の手帳・説明書。歩くのは冒険のときだけ。'],
   ['目標', '上の黄色い帯が今の目標。達成するとごほうびがもらえ、新しいことがひとつ増える。帯をタップすると詳しく見られる。'],
-  ['依頼と鍛冶', '工房のカウンターで注文を聞き、炉の設計図台で打つ。ぴったりの品を渡すと冒険に出てくれる。'],
+  ['依頼と鍛冶', '「依頼」タブの依頼人から注文を聞き、「工房」タブの「鍛冶をする」で打つ。ぴったりの品を渡すと冒険に出てくれる。'],
   ['戦闘', '攻撃は自動。武器の持ち替え、必殺技、道具はタップで使う。'],
   ['冒険', '地図で行き先と深さを選んで「歩いて採集に出る」。画面を指でなぞるとその向きへ歩き、持っている武器は歩きながらでも自動で攻撃する。鉱脈・古木・草・宝箱は歩いて触れるだけで拾える。敵が落とした素材やお金は、近づくと吸い寄せられる。敵を全部倒すと上に出口が開き、6区画の奥に強敵がいる。2区画ごとに「素材の道」か「危険な道（敵が強く、珍しい素材が出やすい）」を選ぶ。区画を抜けるたびに体力が1割戻る。赤く光る円や帯は敵の攻撃の合図なので、動いてよける。敵を倒すと武器がなじみ、その冒険の間だけ付与効果が少しずつ強くなる。下のボタンで武器の持ち替えと必殺技。区画の出口か入口から町へ帰れる（全部持ち帰り）。力尽きると袋の半分を落とす。夢の回廊・災厄の座も同じ戦い方で、ふつうの階は少し弱い敵が3体、番人や主は1体で現れる。部屋の下の「逃げる」で抜けられる。'],
   ['武器の攻撃', '剣＝飛ぶ斬撃／大剣＝前を大きく斬る（3回ごとに気絶）／刀＝前を一閃（敵ごとに初撃2倍、会心が出やすい）／槍＝貫く突き（守りを無視）／斧＝戻ってくる投げ斧（守りを削る）／槌＝周りへの衝撃波（時々気絶）／弓＝遠くへ連射（弱点がさらに強い）／杖＝追いかける魔弾（3回ごとに回復）／双剣＝素早い二連斬り（毒傷）／薙刀＝広い薙ぎ払い（必殺技が強い）／短剣＝3本投げ（よく避け、戦利品が増える）／魔導書＝狙った場所に魔法陣（必殺ゲージが早い）。属性で色と効き方が変わる：火＝燃やす、水＝遅くする、風＝弾が速く押し返す、地＝攻撃が大きい、雷＝隣へ連鎖、光＝貫く数+1、闇＝呪って受ける傷を増やす。'],
@@ -2831,7 +2832,7 @@ const MANUAL = [
   ['薬草畑', '種をまいて、育ったら収穫する。', 'garden'],
   ['調合', '大釜で薬を作る。下の枠に入り、戦闘中にタップで使う。', 'pot'],
   ['町の納品', '宿の掲示板の頼みごと。装備していない武器を納める。', 'quests'],
-  ['昼と夜', '昼8分・夜4分。ベッドで眠るとすぐ次へ。夜は採れる素材が変わり、工房に客が来る。昼に打つと威力+5%（火は+10%）、夜は付与効果が増えることがある。', 'night'],
+  ['昼と夜', '昼8分・夜4分。「工房」タブの「眠る」ですぐ次へ。夜は採れる素材が変わり、工房に客が来る。昼に打つと威力+5%（火は+10%）、夜は付与効果が増えることがある。', 'night'],
   ['闇市', '夜のあいだだけ開く。', 'black'],
   ['採集係', '地図から派遣して、冒険の門の天幕で受け取る。', 'workers'],
   ['道具づくり', '属性の油は攻撃の属性が変わる。煙玉は何も落とさず戦闘から抜ける。', 'tool'],
@@ -2840,7 +2841,7 @@ const MANUAL = [
   ['おまかせ探索', '強敵を倒した深さで使える。', 'auto'],
   ['流れ星の夜', 'ときどき星が降り、採集地に星の欠片が落ちる。', 'meteor'],
   ['火の精霊の手伝い', '採集地で近くの素材を拾ってきてくれる。素材を拾う・武器を打つと育つ（最大Lv10）。Lv5でときどき2個、Lv8で珍しい素材、Lv10で宝箱も。育ち具合はカバンの「道具」で見られる。', 'spirit'],
-  ['継承の祠', '町はずれ。残す武器に、もう1本を溶かし込む。威力が1段階ごとに+4%（11段階目から+1%）、溶かす方の効果をひとつ引き継ぐ。同じ効果は一段上がる。同じ名前の武器なら2段階。3段階で効果の枠が+1。', 'fuse'],
+  ['継承の祠', '「工房」タブから。残す武器に、もう1本を溶かし込む。威力が1段階ごとに+4%（11段階目から+1%）、溶かす方の効果をひとつ引き継ぐ。同じ効果は一段上がる。同じ名前の武器なら2段階。3段階で効果の枠が+1。', 'fuse'],
   ['素材の気質', '野で拾う素材に、ときどき気質がつく。澄んだ＝効果が一段上がることがある。重い＝威力+6%。荒い＝威力+10%だが打つのが難しい。脈打つ＝大成功が出やすい。古びた＝効果が増えることがある。鍛冶の画面で紫の札を選ぶと使える。袋を落とすと一緒に失うことがある。', 'trait'],
   ['工房の売り台', '工房の左下。装備していない武器を3本まで並べられる。値段は安く・ふつう・高くの3つで、高いほど時間がかかる。売れたら代金を受け取る。売れる前なら下げて戻せる。', 'stall'],
   ['町の復興', '町はずれの空き地に建物を建てる。素材・資金・装備していない武器1本（いちばん弱い物）を納める。3段階まで。水車小屋は素材がたまり、訓練場は依頼人の冒険が早くなり、戦闘も有利になる。', 'town'],
@@ -5028,13 +5029,13 @@ function checkTengai() {
 setInterval(checkTengai, 1060);
 // ---------- chapter goals: each one opens one new thing ----------
 const UNL = {
-  gate: ['冒険の門', '素材が足りないときは、大門か地図から<b>冒険</b>に出られるよ。野では歩きながら自動で攻撃して、素材は触れるだけで拾える。<br>戦うのが苦手なら、強敵は依頼人に<b>託す</b>こともできるよ。'],
+  gate: ['冒険の門', '素材が足りないときは、「冒険」タブの地図から<b>冒険</b>に出られるよ。野では歩きながら自動で攻撃して、素材は触れるだけで拾える。<br>戦うのが苦手なら、強敵は依頼人に<b>託す</b>こともできるよ。'],
   puzzle: ['鍛冶の設計図パズル', '鍛冶の画面のマス目に素材を置くと、威力や効果が良くなるよ。炉・槌・星の印を狙ってね。'],
   shop: ['よろず屋', '町の広場の屋台で、素材や回復薬が買えるよ。'],
   garden: ['薬草畑', '種をまくと薬草が育つよ。<b>1区画はもう収穫できる</b>から、行ってみて。'],
   pot: ['調合小屋（薬の大釜）', '薬草から回復薬が作れるよ。作った薬は下の枠に入って、戦闘中にタップで使えるんだ。'],
   quests: ['冒険者の宿と町の納品', '宿の掲示板で町の人の頼みごとを受けられるよ。'],
-  night: ['昼と夜', '昼8分・夜4分で切り替わるようになったよ。工房の<b>ベッド</b>で眠ると、すぐ次の時間帯へ。昼に打つと威力が上がり、夜は付与効果が増えることがある。夜の工房には<b>客</b>が来るよ。'],
+  night: ['昼と夜', '昼8分・夜4分で切り替わるようになったよ。「工房」タブの<b>「眠る」</b>で、すぐ次の時間帯へ。昼に打つと威力が上がり、夜は付与効果が増えることがある。夜の工房には<b>客</b>が来るよ。'],
   black: ['闇市', '夜だけ開く店だよ。曰くつきの素材が並ぶんだ。'],
   workers: ['採集係の派遣', '冒険の地図から採集係を送り出せるよ。冒険の門の天幕で受け取ってね。'],
   tool: ['道具づくりの台', '調合小屋で、属性の油・煙玉・はじけ玉が作れるよ。'],
@@ -5053,28 +5054,28 @@ const UNL = {
   tengai: ['天の炉（天外）', '物語を超えた段階<b>天外</b>の武器が打てるようになったよ。工房の工房の奥の「天の炉」へ。進化した秘伝の武器と、秘密の組み合わせ、<b>星片</b>（夢の回廊・注文・お題などで手に入る）が必要だよ。'],
   dungeon: ['やり込み：太古と神話', '天外より上のレア度<b>太古</b>と<b>神話</b>が打てるようになったよ。<br>夢の回廊で<b>星片</b>・<b>太古の部品</b>・<b>太古の屑</b>を集めて、継承の祠の「太古」「神話」タブへ。<br>天外→太古→神話と、一段ずつ昇華していくんだ。'],
   spirit: ['火の精霊の手伝い', 'これからは、ぼくも素材を拾ってくるよ！ 親方が素材を拾ったり武器を打ったりすると、ぼくも育つんだ。育ち具合はカバンの「道具」で見てね。'],
-  fuse: ['継承の祠（町はずれ）', '町の道の左下から町はずれへ。2本の武器をひとつにして、威力を上げながら効果を引き継げるよ。「移動」からも行ける。'],
+  fuse: ['継承の祠（町はずれ）', '「工房」タブの「継承の祠」から。2本の武器をひとつにして、威力を上げながら効果を引き継げるよ。'],
   weather: ['天気', '昼と夜が変わるたびに、晴れ・雨・霧に変わるようになったよ。天気で採れ方が違うんだ。']
 };
 const count = (n, need) => [Math.min(n, need), need];
 const GOALS = [
-  { id: 'g1', ch: '炉に火を入れる', t: '武器を1本打とう', how: '工房の炉と設計図台で打てる', c: () => count(S.crafted, 1), un: 'gate' },
+  { id: 'g1', ch: '炉に火を入れる', t: '武器を1本打とう', how: '下の「工房」タブの「鍛冶をする」で打てる', c: () => count(S.crafted, 1), un: 'gate' },
   { id: 'sec1', t: '秘伝武器を1本見つけよう', how: '手帳に作り方の分かる秘伝がひとつある（緑青鉱と木漏れ日の雫で剣）', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 1), un: 'shop' },
-  { id: 'g3', ch: '最初の依頼', t: '依頼人に武器を届けよう', how: '工房の依頼カウンターで注文を聞く', c: () => count(S.made, 1), un: 'entrust' },
+  { id: 'g3', ch: '最初の依頼', t: '依頼人に武器を届けよう', how: '「依頼」タブの依頼人から注文を聞く', c: () => count(S.made, 1), un: 'entrust' },
   { id: 'g7', t: '森の深さ1の強敵を倒そう', how: '冒険の地図で「強敵を託す」か、自分で戦う', c: () => count(S.depth[0], 1) },
   { id: 'good1', ch: '腕を上げる', t: '「優」以上の出来で打とう', how: '「叩いて打つ」で3つの段をていねいに', c: () => count(+S.gradeBest || 0, 2), un: 'daily' },
   { id: 'g4', t: '武器を合わせて6本打とう', how: '素材の組み合わせを変えてみよう', c: () => count(S.crafted, 6), un: 'night' },
   
-  { id: 'g8', t: '夜に武器を打とう', how: 'ベッドで眠ると夜になる', c: () => count(S.cnt.night, 1), un: 'mart' },
+  { id: 'g8', t: '夜に武器を打とう', how: '「工房」タブの「眠る」で夜になる', c: () => count(S.cnt.night, 1), un: 'mart' },
   { id: 'g9', t: '今日の注文を1つこなそう', how: '鍛冶の画面のいちばん上', c: () => count((+S.dailyEver || 0) + Object.keys(S.quests || {}).length, 1) },
   { id: 'god1', ch: '名工への道', t: '初めての神業を出そう', how: '3つの段をすべて決める', c: () => count((+S.gradeBest || 0) >= 4 ? 1 : 0, 1), un: 'mbook' },
   { id: 'stall', t: '図鑑に武器を8種のせよう', how: '打ったことのない組み合わせを試す', c: () => count(dexCount(), 8), un: 'shelf' },
-  { id: 'town', t: '展示棚に武器を飾ろう', how: '工房の左下の展示棚へ', c: () => count((S.inv.some(i => i.shelf) ? 1 : 0) + (S.cnt.sold >= 3 ? 1 : 0), 1), un: 'srank' },
+  { id: 'town', t: '展示棚に武器を飾ろう', how: '「依頼」タブの展示棚へ', c: () => count((S.inv.some(i => i.shelf) ? 1 : 0) + (S.cnt.sold >= 3 ? 1 : 0), 1), un: 'srank' },
   { id: 'g10', ch: '工房を広げる', t: '森の深さ2の強敵を倒そう', how: '弱点の属性の武器を打って、託すか戦う', c: () => count(S.depth[0], 2), un: 'appr' },
   { id: 'shu1', t: '「秀」以上の出来で打とう', how: '腕前が上がると、省略しても良い出来になる', c: () => count(+S.gradeBest || 0, 3), un: 'qual' },
   { id: 'g12', t: '図鑑に武器を10種のせよう', how: '打ったことのない組み合わせを試す', c: () => count(dexCount(), 10), un: 'puzzle' },
   { id: 'fuse', t: '武器を合わせて12本打とう', how: 'いろいろな組み合わせを試そう', c: () => count(S.crafted, 12), un: 'fuse' },
-  { id: 'weather', t: '継承の祠で武器を継承しよう', how: '町はずれの祠へ（町の道の左下）', c: () => count(S.cnt.fuse, 1), un: 'process' },
+  { id: 'weather', t: '継承の祠で武器を継承しよう', how: '「工房」タブの継承の祠へ', c: () => count(S.cnt.fuse, 1), un: 'process' },
   { id: 'g13', t: '森の深さ3の強敵を倒そう', how: '精鋼の武器があると心強い', c: () => count(S.depth[0], 3), un: 'facility' },
   { id: 'g14', t: '依頼人に5回届けよう', how: '依頼人は常連になると良い物を持ち帰る', c: () => count(S.made, 5), un: 'weather' },
   { id: 'g15', ch: '森の主', t: '森の主を倒そう', how: '森の深さ5。弱点は風。託してもいい', c: () => count(S.bosses[0], 1) },
@@ -5904,9 +5905,9 @@ const TALES = {
 const TALE_GIFT = { 10: '星読みの銀の針', 11: '故郷の鐘の欠片', 0: '森守りの古木刃', 1: '渡し守の銀鱗', 2: '坑夫長の鶴嘴片', 7: '司書の金の栞', 3: '火守りの炉心鋼', 8: '巫女の潮騒の貝刃', 4: '雪嶺の風切り鋼', 9: '渡り薬師の銀鎌', 5: '亡き騎士の誓剣', 6: '風読みの羽根刃' };
 const TALE_BLESS = 1;
 const TALE_LOOT = 1.15;
-UNL.tales = ['各地の物語', '冒険した土地に住む人たちが、<b>頼みごと</b>をしてくれるようになったよ。依頼カウンターの「各地の物語」から見られる。<br>ひとつの土地に<b>三つの物語</b>があって、最後まで見届けると、その人だけの<b>記念の品</b>（秘伝武器の刃になる）と、その土地での<b>加護</b>（持ち帰る素材+15%）がもらえる。'];
+UNL.tales = ['各地の物語', '冒険した土地に住む人たちが、<b>頼みごと</b>をしてくれるようになったよ。「依頼」タブの依頼人の画面の「各地の物語」から見られる。<br>ひとつの土地に<b>三つの物語</b>があって、最後まで見届けると、その人だけの<b>記念の品</b>（秘伝武器の刃になる）と、その土地での<b>加護</b>（持ち帰る素材+15%）がもらえる。'];
 OPENERS.push({ key: 'tales', ready: () => S.bosses[0] > 0 });
-MANUAL.push(['依頼人の物語', '依頼カウンターの「依頼人の物語」から。4人の依頼人が、知り合いの頼みごとを持ってくる。土地ごとに三つの頼みごとがある。一つめは奥へ1段、二つめは深さ3、三つめはその土地の主を倒すと届く。素材を届ける・魔物を倒す（その土地で倒した数）・武器を渡す、の三種類。最後まで見届けると記念の品と、その土地で持ち帰る素材+15%の加護。記念の品は、後から金で譲ってもらえる。', 'tales']);
+MANUAL.push(['依頼人の物語', '「依頼」タブの依頼人の画面の「依頼人の物語」から。4人の依頼人が、知り合いの頼みごとを持ってくる。土地ごとに三つの頼みごとがある。一つめは奥へ1段、二つめは深さ3、三つめはその土地の主を倒すと届く。素材を届ける・魔物を倒す（その土地で倒した数）・武器を渡す、の三種類。最後まで見届けると記念の品と、その土地で持ち帰る素材+15%の加護。記念の品は、後から金で譲ってもらえる。', 'tales']);
 
 function tale() {
   const t = S.tale && typeof S.tale === 'object' ? S.tale : {};
@@ -6097,7 +6098,7 @@ const RIVAL = [
   { gate: () => S.bosses[6] > 0, area: 6, mk: '黒鉄の機兵・終式', el: '風', t: -1, wel: '闇', aim: 800, his: 'ネオブラックエッジ', mat: '黒鉄の紋章',
     meet: '「最後の勝負だ。形は問わねえ。闇の一本で、お互いの全部をぶつけようぜ」', win: '「……ありがとよ。これからは、ライバルじゃなくて仲間だ。黒鉄の素材が要るなら、いつでも言ってくれ」' },
 ];
-UNL.rival = ['黒鉄工房のクロガネ', 'ライバルの鍛冶師が<b>挑戦状</b>を持ってきたよ。依頼カウンターの「黒鉄工房からの挑戦状」から。<br>まず相手の<b>機兵</b>と戦い、勝ったら<b>鍛冶勝負</b>。お題に合う武器の<b>威力</b>で勝てば、黒鉄の素材がもらえる（秘伝武器の材料になる）。'];
+UNL.rival = ['黒鉄工房のクロガネ', 'ライバルの鍛冶師が<b>挑戦状</b>を持ってきたよ。「依頼」タブの依頼人の画面の「黒鉄工房からの挑戦状」から。<br>まず相手の<b>機兵</b>と戦い、勝ったら<b>鍛冶勝負</b>。お題に合う武器の<b>威力</b>で勝てば、黒鉄の素材がもらえる（秘伝武器の材料になる）。'];
 OPENERS.push({ key: 'rival', ready: () => S.bosses[1] > 0 });
 MANUAL.push(['黒鉄工房のクロガネ', '依頼カウンターから。勝負は全部で6回、物語が進むと次の挑戦状が届く。①機兵との戦い（体力全快で挑む。負けても失うものはない）②鍛冶勝負：お題の形・属性の武器を選び、威力が相手を上回れば勝ち（武器は渡さない）。勝つと黒鉄の素材2個と金・結晶。全勝後は黒鉄の素材を買えるようになる。', 'rival']);
 function rival() {
@@ -7254,7 +7255,7 @@ OPENERS.push({ key: 'notice', ready: () => S.bosses[0] > 0 });
 function nextBar() {
   const el = $('#next');
   if (!el) return;
-  if (window.CAME_BACK && !R && screen === 'home' && !modal.classList.contains('show') && isOpen('notice')) { window.CAME_BACK = 0; if ((workers && workers().ready) || (S.beds && S.beds.some(b => b && b.at <= Date.now())) || (typeof stallReady === 'function' && stallReady()) || (window.M2_READY && apprReady()) || (window.C6_READY && c6Ready())) collectAll(); }
+  if (window.CAME_BACK && !R && (screen === 'home' || screen === 'hubf') && !modal.classList.contains('show') && isOpen('notice')) { window.CAME_BACK = 0; if ((workers && workers().ready) || (S.beds && S.beds.some(b => b && b.at <= Date.now())) || (typeof stallReady === 'function' && stallReady()) || (window.M2_READY && apprReady()) || (window.C6_READY && c6Ready())) collectAll(); }
   const on_ = isOpen('notice') && screen === 'home' && !(typeof arenaOn === 'function' && arenaOn());
   const list = on_ ? noticeList() : [];
   el.style.display = list.length ? 'block' : 'none';
@@ -8726,7 +8727,7 @@ UNL.appr = ['弟子', '工房に<b>弟子入り志願</b>が来たよ！ 工房�
 
 // ----- 欠片の記憶 is now a scene that plays on its own after each lord -----
 function memScene() {
-  if (R || modal.classList.contains('show') || screen !== 'home' || typeof MEMS === 'undefined') return;
+  if (R || modal.classList.contains('show') || (screen !== 'home' && screen !== 'hubf') || typeof MEMS === 'undefined') return;
   const k = MEMS.findIndex(m => S.bosses[m[0]] > 0 && !(S.mem && S.mem[m[0]]));
   if (k < 0) return;
   const m = MEMS[k];
@@ -8938,7 +8939,7 @@ function cut4Migrate(s) {
 }
 // the shut black market, the old stall and the inn board point somewhere useful now
 SCREENS.tent = () => SCREENS.appr();
-UNL.shelf = ['展示棚と工房の評判', '工房の左下の<b>展示棚</b>に、自慢の武器を飾れるようになったよ（6本まで）。<br>飾った武器を見に客が来て、<b>アプリを閉じている間も</b>金を落としていく（最大12時間分）。良い出来ほど評判が上がる。<br>いらない武器は、持ち物から直接売れるよ。'];
+UNL.shelf = ['展示棚と工房の評判', '「依頼」タブの<b>展示棚</b>に、自慢の武器を飾れるようになったよ（6本まで）。<br>飾った武器を見に客が来て、<b>アプリを閉じている間も</b>金を落としていく（最大12時間分）。良い出来ほど評判が上がる。<br>いらない武器は、持ち物から直接売れるよ。'];
 UNL.reno = ['工房の改築と町はずれ', '工房の奥に<b>工房の改築</b>ができたよ。<br>町はずれの<b>水車小屋</b>と<b>訓練場</b>を建てたり、展示棚・寝かせ炉・弟子の部屋を広げたり、炉を強くしたりできる。'];
 const RENO_TOWN = () => (typeof BLD === 'object' ? Object.keys(BLD) : []).map(id => { const lv = bldLv(id); const c = BLD[id].cost[lv]; return '<button class="card row" style="width:100%;text-align:left" ' + on(() => go('build', { id })) + '><span class="grow small"><b>' + BLD[id].n + '</b>　' + lv + ' / ' + BLD[id].cost.length + '<br>' + (c ? '次：' + BLD[id].d[lv + 1] : BLD[id].d[lv]) + '</span><b class="small">' + (c ? (buildReady(id) ? '建てられる' : '見る') : '完成') + '</b></button>'; }).join('');
 
@@ -9123,7 +9124,7 @@ const heatEase = () => { if (F.noHeat || !isOpen('fuel')) return 0; return (F.fu
 
 // ----- 依頼人の物語: the old local tales are told by the four clients, and each has a last chapter -----
 const TALE_TELLER = a => CLIENTS[a % CLIENTS.length].id;
-UNL.tales = ['依頼人の物語', '依頼人たちが、それぞれの<b>物語</b>を話してくれるようになったよ。依頼カウンターの「依頼人の物語」から。<br>頼みごとを最後まで見届けると、記念の品（秘伝の刃）と、その土地で持ち帰る素材が増える加護がもらえる。'];
+UNL.tales = ['依頼人の物語', '依頼人たちが、それぞれの<b>物語</b>を話してくれるようになったよ。「依頼」タブの依頼人の画面の「依頼人の物語」から。<br>頼みごとを最後まで見届けると、記念の品（秘伝の刃）と、その土地で持ち帰る素材が増える加護がもらえる。'];
 const CFINAL = id => (S.cfinal && typeof S.cfinal === 'object' ? S.cfinal : (S.cfinal = {}))[id];
 function cfinalWeapon(id) { return S.inv.filter(i => W[i.w].kind === 'legend' && CL[id].types.includes(W[i.w].t)).sort((a, b) => strength(b) - strength(a))[0] || null; }
 function clientFinale(id) {
@@ -9281,7 +9282,7 @@ function checkAcquire2() {
   show('<div style="font-size:17px">新しくできること</div><div class="card" style="background:var(--t-gold)"><b>' + UNL[o.key][0] + '</b><div class="small" style="text-align:left">' + UNL[o.key][1] + '</div></div><div class="small">くわしくは説明書へ。</div>', [['わかった', () => { if (screen !== 'home') render(); else worldHud(); }, 'on']]);
 }
 UNL.qual = ['上質な素材', '冒険や弟子が、ときどき<b>上</b>や<b>極</b>の素材を持ち帰るようになったよ。叩いて打つときに使うと、打ち込みが楽になって出来も良くなる。<br>工房の奥の<b>寝かせ炉</b>で素材を寝かせても、上や極に変わることがある。'];
-UNL.shelf = ['工房を広げる', '工房の左下の<b>展示棚</b>に、自慢の武器を飾れるようになったよ。飾った武器を見に客が来て、閉じている間も金が入る。<br>たまった金は、工房の奥の<b>工房の改築</b>で使える（町はずれの建物もここから）。'];
+UNL.shelf = ['工房を広げる', '「依頼」タブの<b>展示棚</b>に、自慢の武器を飾れるようになったよ。飾った武器を見に客が来て、閉じている間も金が入る。<br>たまった金は、工房の奥の<b>工房の改築</b>で使える（町はずれの建物もここから）。'];
 
 // ----- NEW marks on things that appear inside a screen instead of a popup -----
 const newMark = k => { (S.newk = S.newk && typeof S.newk === 'object' ? S.newk : {})[k] = 1; };
@@ -9321,7 +9322,7 @@ function chapterInfo() {
 // a new chapter gets its own small title card
 let CH_SEEN = null;
 setInterval(() => {
-  if (R || modal.classList.contains('show') || screen !== 'home') return;
+  if (R || modal.classList.contains('show') || (screen !== 'home' && screen !== 'hubf')) return;
   const ch = chapterOf(S.goal);
   if (CH_SEEN === null) { CH_SEEN = +S.chSeen || 0; if (CH_SEEN >= 999) { CH_SEEN = ch.n; S.chSeen = ch.n; } }
   if (ch.n > CH_SEEN && S.goal < GOALS.length) {
@@ -9420,13 +9421,21 @@ const todayCard = () => '<div class="card" style="padding:6px"><div class="small
 // ----- the tab screens -----
 const tabBtn = (label, color, fn, sub, dot) => '<button style="height:58px;width:100%;margin-bottom:6px;background:' + color + ';text-align:left;padding:4px 10px" ' + on(fn) + '><b>' + label + '</b>' + (dot ? ' <b style="color:#d2452f">●</b>' : '') + (sub ? '<br><span class="small">' + sub + '</span>' : '') + '</button>';
 const lockedLine = n => n > 0 ? '<div class="card small" style="opacity:.7">？？？　これから開くものが ' + n + ' つあるよ</div>' : '';
+const pill = t => '<span class="pill" style="display:inline-block">' + t + '</span>';
+const hubBanner = () => '<div style="height:132px;border:3px solid var(--ink);border-radius:12px;background:url(' + ART.scenes.forge + ') center 24%/100% auto no-repeat;image-rendering:pixelated;position:relative;overflow:hidden"><div style="position:absolute;left:8px;bottom:6px;background:rgba(255,248,228,.92);border:2px solid var(--ink);border-radius:8px;padding:0 8px;font-size:12px">ひなた工房</div></div>';
 SCREENS.hubf = () => {
   const items = BACK();
   const open = items.filter(x => x[3]);
   const nLock = items.length - open.length;
-  return head('工房', 'home') + (window.C6_READY ? srLine() : '') + todayCard() +
+  const extra = [];
+  if (isOpen('night')) extra.push(['眠って' + (isNight() ? '朝' : '夜') + 'にする', 'var(--t-blue)', () => sleep(), '昼と夜で、採れる素材や武器の効きが変わる']);
+  if (isOpen('shop')) extra.push(['よろず屋', 'var(--t-green)', () => go('shop'), '素材・薬草・回復薬を買う']);
+  if (isOpen('facility')) extra.push(['作業台（工房を整える）', 'var(--t-sand)', () => go('facility'), '炉や台の設備']);
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px">' + pill('金 ' + S.gold) + pill('結晶 ' + S.crystal) + (S.star ? pill('星片 ' + S.star) : '') + (isOpen('night') ? pill(isNight() ? '夜' : '昼') : '') + '</div>' +
+    hubBanner() + (window.C6_READY ? srLine() : '') + todayCard() +
     '<button class="on" style="height:62px;width:100%;margin-bottom:8px" ' + on(() => { F.order = null; go('forge'); }) + '>鍛冶をする</button>' +
-    (open.length ? '<div class="small" style="text-align:left;margin:4px 2px"><b>工房の設備</b></div>' : '') +
+    ((open.length || extra.length) ? '<div class="small" style="text-align:left;margin:4px 2px"><b>工房の設備</b></div>' : '') +
+    extra.map(([n, c, fn, sub]) => tabBtn(n, c, fn, sub)).join('') +
     open.map(([k, n, c]) => '<button style="height:52px;width:100%;margin-bottom:6px;background:' + c + '" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>').join('') + lockedLine(nLock);
 };
 SCREENS.hubv = () => {
@@ -9434,6 +9443,7 @@ SCREENS.hubv = () => {
   return head('冒険', 'home') + '<div class="card small" style="text-align:left">素材を集めたり、強敵を倒したりするところ。歩く操作は、冒険の中だけでいいよ。</div>' +
     tabBtn('冒険の地図', 'var(--t-green)', () => go('map'), 'どこへ行くか選ぶ。強敵は依頼人に託すこともできる') +
     (isOpen('tower') && window.C6_READY ? tabBtn('果てなき塔（' + towerBest() + '階）', 'var(--t-violet)', () => go('tower'), '託す武器の強さで登る') : '') +
+    (openClients().length ? tabBtn('冒険者の焚き火', 'var(--t-blue)', () => campTalk(), '依頼人たちの様子を聞く') : '') +
     (isOpen('dream') ? tabBtn('夢の回廊', 'var(--t-violet)', () => go('dream'), '星片や珍しい素材が手に入る', dream) : '') +
     (R && R.field ? '<div class="card small">いま冒険の最中だよ。町へ戻るときは、右上の「移動」から。</div>' : '');
 };
@@ -9488,6 +9498,9 @@ window.addEventListener('resize', tabH);
 setInterval(tabH, 2000);
 setTimeout(tabH, 50);
 window.C10_READY = 1;
+AFTER.hubf = AFTER.home;
+// from now on the home screen is the workshop, not the walking town (the field is walked only in an adventure)
+if (!R) { screen = 'hubf'; }
 render();
 checkGoals();
 initCloud();
