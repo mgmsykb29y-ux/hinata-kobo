@@ -19,7 +19,7 @@
 :root{--ink:#4a2c2a;--paper:#fff1cc;--gold:#ffd24a;--orange:#ffb23e;--green:#8fda6a;--t-gold:#ffeaa8;--t-green:#dff2d0;--t-blue:#dbeaff;--t-violet:#e6dcfa;--t-rose:#ffe0d2;--t-sand:#efe4cc}
 html,body{height:100%;overflow:hidden}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:'DotGothic16',ui-monospace,monospace;font-size:14px;line-height:1.5;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-#sheet{position:fixed;inset:0;overflow-y:auto;background:var(--paper);z-index:10;display:none;overscroll-behavior:contain}
+#sheet{position:fixed;top:0;left:0;right:0;bottom:var(--tabh,0px);overflow-y:auto;background:var(--paper);z-index:10;display:none;overscroll-behavior:contain}
 #app{max-width:420px;margin:0 auto;padding:10px 12px 40px;min-height:100%;display:flex;flex-direction:column;gap:9px}
 img{image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
 button{font:inherit;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);min-height:44px;padding:4px 8px;cursor:pointer}
@@ -1172,7 +1172,8 @@ function preview() {
 }
 SCREENS.forge = () => {
   const p = preview();
-  const types = TNAME.map((n, t) => '<button class="tile ' + (t === F.type ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { F.type = t; render(); }) + '>' + img(W['s' + t + '無2'].img, 34) + n + '</button>').join('');
+  if (window.C10_READY && !typeOpen(F.type)) F.type = openTypes()[0];
+  const types = window.C10_READY ? typeTiles(F.type, t => { F.type = t; render(); }) : TNAME.map((n, t) => '<button class="tile ' + (t === F.type ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { F.type = t; render(); }) + '>' + img(W['s' + t + '無2'].img, 34) + n + '</button>').join('');
   const slots = [0, 1, 2, 3].map(i => {
     const locked = i >= slotCount();
     const m = F.slots[i] && M[F.slots[i]];
@@ -2476,7 +2477,7 @@ function worldHud() {
   renderHot();
   goalBar();
   if (typeof nextBar === 'function') nextBar();
-  const tb = $('#tabs button[data-t="3"]'); if (tb) tb.innerHTML = '依頼' + (taleNews() || rivalNews() ? '<b style="color:#d2452f">●</b>' : '');
+  if (typeof tabDots === 'function') tabDots();
 }
 function worldEnter() {
   if (R && !R.field && (!R.rematch || R.ar) && !R.dun && !R.weekly && !R.inner && !R.final) enterField();
@@ -2538,7 +2539,7 @@ cv.addEventListener('pointerup', e => {
   P.path = q ? route(q.sx, q.sy) : route(x, y);
 });
 $('#move').onclick = () => { Sound.play('tap'); openMove(); };
-const TABS = [['カバン', () => go('bag')], ['工房の奥', () => go('back')], ['図鑑', () => go('dex')], ['依頼', () => go('clients')], ['説明書', () => go('manual')], ['設定', () => go('settings')]];
+const TABS = [['工房', () => go('hubf')], ['冒険', () => go('hubv')], ['依頼', () => go('hubr')], ['手帳', () => go('hubb')], ['カバン', () => go('bag')], ['設定', () => go('settings')]];
 $('#tabs').innerHTML = TABS.map(([n], i) => '<button data-t="' + i + '">' + n + '</button>').join('');
 $('#tabs').querySelectorAll('button').forEach(b => { b.onclick = () => { Sound.play('tap'); TABS[+b.dataset.t][1](); }; });
 
@@ -5642,6 +5643,7 @@ OPENERS.push({ key: 'mastery', ready: () => Object.values(S.mast).some(n => n >=
 UNL.mastery = ['武器種の熟練', '同じ種類の武器で敵を倒し続けると<b>熟練</b>が上がって、その種類の攻撃が<b>ずっと強い形に変わる</b>よ。剣なら2連→3方向→…という具合。カバンの武器の画面から確かめられるよ。'];
 function mastList() {
   show('<div style="font-size:17px">武器種の熟練</div><div class="card small" style="text-align:left">' + TNAME.map((n, t) => {
+    if (typeof typeOpen === 'function' && !typeOpen(t)) return '';
     const lv = mastLv(t);
     const k = S.mast[t] || 0;
     return '<div style="margin:3px 0"><b>' + n + '</b> Lv' + lv + '　<span class="small">倒した数 ' + k + (lv < 4 ? '（次まで ' + (MAST_NEED[lv] - k) + '）' : '') + '</span><br>' + MAST_TEXT[t].map((x, i) => (i < lv ? '✓ ' : '・') + (i < lv + 1 ? x : '？？？')).join('<br>') + '</div>';
@@ -7739,7 +7741,7 @@ SCREENS.appr = () => {
   const card = (x, k) => '<div class="card"><div class="row"><div class="grow"><b>' + x.n + '</b>　' + (x.staff ? '職人' : '弟子 Lv' + x.lv) + '<div class="small">' + (x.staff ? '一人前の職人' : '次のLvまで ' + Math.max(0, 3 * (x.lv + 1) - x.xp)) + '・ひとつ約' + Math.ceil(apprSpeed(x) / 60000) + '分</div></div></div>' +
     (window.C9_READY ? apprModeRow(x) : '') +
     (x.mode === 'gather' && window.C4_READY ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => { const l = apprAreas(); const k = l.indexOf(x.area); x.area = k + 1 < l.length ? l[k + 1] : -1; save(); render(); }) + '>行き先：' + (AREAS[x.area] && apprAreas().includes(x.area) ? AREAS[x.area].n : 'おまかせ') + '（タップで変える）</button>' : '') +
-    (x.mode === 'forge' ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => pickView('打つ武器種', TNAME.map((n, t) => [t, n]), x.type, v => { x.type = v; save(); render(); })) + '>打つ武器種：<b>' + TNAME[x.type] + '</b>（条件は鍛冶のおまかせ：' + afLabel(afState()) + '）</button>' : x.mode === 'order' ? '<div class="small" style="margin-top:4px">依頼人の形・獲物の弱点・求めるランクで、素材を節約して打って渡す</div>' : '') +
+    (x.mode === 'forge' ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => pickView('打つ武器種', TNAME.map((n, t) => [t, n]).filter(([t]) => typeOpen(t)), x.type, v => { x.type = v; save(); render(); })) + '>打つ武器種：<b>' + TNAME[x.type] + '</b>（条件は鍛冶のおまかせ：' + afLabel(afState()) + '）</button>' : x.mode === 'order' ? '<div class="small" style="margin-top:4px">依頼人の形・獲物の弱点・求めるランクで、素材を節約して打って渡す</div>' : '') +
     '<div class="small" style="margin-top:4px">' + (x.at <= now ? '<b>仕上がっている！</b>' : '次の仕上がりまで あと' + Math.ceil((x.at - now) / 60000) + '分') + '</div>' +
     (x.log.length ? '<div class="small" style="text-align:left;color:#6a5a40">' + x.log.slice(-3).map(l => '・' + l).join('<br>') + '</div>' : '') + '</div>';
   return head('弟子の部屋', 'forge', '金 ' + S.gold) +
@@ -8228,9 +8230,11 @@ function wtheme() {
   const wk = weekNo();
   const els = WT_ELS();
   let h = (wk * 2654435761) >>> 0;
-  const t = h % 12; h = Math.floor(h / 12);
+  const t0 = window.C10_READY ? pickType(h, -1) : h % 12; h = Math.floor(h / 12);
   const el = els[h % els.length];
   if (!S.wt || typeof S.wt !== 'object' || S.wt.wk !== wk) S.wt = { wk, best: 0, bw: '', got: {} };
+  if (S.wt.t === undefined) S.wt.t = t0;
+  const t = S.wt.t;
   if (!S.wt.got || typeof S.wt.got !== 'object') S.wt.got = {};
   return { wk, t, el, st: S.wt };
 }
@@ -8816,9 +8820,9 @@ function dailyState() {
   if (!S.daily || S.daily.day !== day) {
     let h = (day * 2246822519) >>> 0;
     const els = WT_ELS();
-    const t1 = h % 12; h = Math.floor(h / 12);
+    const t1 = window.C10_READY ? pickType(h, -1) : h % 12; h = Math.floor(h / 12);
     const e1 = els[h % els.length]; h = Math.floor(h / els.length);
-    const t2 = (t1 + 1 + h % 11) % 12;
+    const t2 = window.C10_READY ? pickType(h, t1) : (t1 + 1 + h % 11) % 12;
     S.daily = { day, t1, e1, t2, g3: (+S.gradeBest || 0) >= 4 ? 4 : 3, p: [0, 0, 0], all: 0 };
   }
   return S.daily;
@@ -8876,7 +8880,7 @@ SCREENS.mbook = () => {
   const n = Object.keys(b).length;
   return head('名工の手帳', 'back', n + ' / 84') + '<div class="card small">神業以上を出すと判が押される。列がそろうと星片。</div>' +
     '<div style="display:grid;grid-template-columns:44px repeat(7,1fr);gap:2px;font-size:11px;text-align:center">' + '<span></span>' + MB_ELS.map(e => '<b>' + e + '</b>').join('') +
-    TNAME.map((tn, t) => '<b style="text-align:left">' + tn + '</b>' + MB_ELS.map(e => '<span style="border:2px solid var(--ink);border-radius:4px;height:26px;line-height:22px;background:' + (b[t + e] ? '#b8860b;color:#fff' : '#fff') + '">' + (b[t + e] ? '判' : '') + '</span>').join('')).join('') + '</div>';
+    TNAME.map((tn, t) => '<b style="text-align:left">' + (typeOpen(t) ? tn : '？？？') + '</b>' + MB_ELS.map(e => '<span style="border:2px solid var(--ink);border-radius:4px;height:26px;line-height:22px;background:' + (b[t + e] ? '#b8860b;color:#fff' : '#fff') + '">' + (b[t + e] ? '判' : '') + '</span>').join('')).join('') + '</div>';
 };
 
 // ----- 果てなき塔: entrust your best blade and climb as far as it can go; there is no top -----
@@ -9054,7 +9058,7 @@ function mbook2Check(inst, grade) {
 }
 const MB_PAGE = { p: 0 };
 const mbookGrid = b => '<div style="display:grid;grid-template-columns:44px repeat(7,1fr);gap:2px;font-size:11px;text-align:center">' + '<span></span>' + MB_ELS.map(e => '<b>' + e + '</b>').join('') +
-  TNAME.map((tn, t) => '<b style="text-align:left">' + tn + '</b>' + MB_ELS.map(e => '<span style="border:2px solid var(--ink);border-radius:4px;height:26px;line-height:22px;background:' + (b[t + e] ? (MB_PAGE.p ? '#8a2f9a' : '#b8860b') + ';color:#fff' : '#fff') + '">' + (b[t + e] ? (MB_PAGE.p ? '極' : '判') : '') + '</span>').join('')).join('') + '</div>';
+  TNAME.map((tn, t) => '<b style="text-align:left">' + (typeOpen(t) ? tn : '？？？') + '</b>' + MB_ELS.map(e => '<span style="border:2px solid var(--ink);border-radius:4px;height:26px;line-height:22px;background:' + (b[t + e] ? (MB_PAGE.p ? '#8a2f9a' : '#b8860b') + ';color:#fff' : '#fff') + '">' + (b[t + e] ? (MB_PAGE.p ? '極' : '判') : '') + '</span>').join('')).join('') + '</div>';
 SCREENS.mbook = () => {
   const b = MB_PAGE.p ? mbook2() : mbook();
   return head('名工の手帳', 'back', Object.keys(mbook()).length + ' / 84・裏 ' + Object.keys(mbook2()).length) +
@@ -9336,6 +9340,154 @@ function cut6Migrate(s) {
   if ((+s.crafted || 0) > 0) { s.goal = -1; s.chSeen = 999; }
 }
 window.C9_READY = 1;
+// ===== c10: bottom tabs with a "today's three" card, and weapon kinds that open a few at a time =====
+
+// ----- weapon kinds open one at a time -----
+// 0 剣  1 大剣  2 刀  3 槍  4 斧  5 槌  6 弓  7 杖  8 双剣  9 薙刀  10 短剣  11 魔導書
+// at the start: 剣・槍 (and 短剣 for the first client). A client who walks in brings one of hers; the rest open by blades forged.
+const TYPE_BASE = [0, 3];
+const TYPE_CLIENT = { mina: 10, gordon: 4, lina: 6, cecil: 0 };
+const TYPE_CRAFTS = { 2: 8, 5: 14, 1: 20, 7: 28, 8: 36, 9: 46, 11: 58 };
+function typeOpen(t) {
+  if (!window.C10_READY || S.free) return true;
+  if (TYPE_BASE.includes(t)) return true;
+  if ((S.crafted || 0) >= (TYPE_CRAFTS[t] === undefined ? 1e9 : TYPE_CRAFTS[t])) return true;
+  if (openClients().some(c => TYPE_CLIENT[c.id] === t)) return true;
+  if (S.inv.some(i => W[i.w] && W[i.w].t === t && W[i.w].kind !== 'junk') || Object.keys(S.dex).some(k => W[k] && W[k].t === t && W[k].kind !== 'junk')) return true;
+  return false;
+}
+const openTypes = () => TNAME.map((n, t) => t).filter(typeOpen);
+// the next kind to come, for the one "？？？" tile (the order of opening)
+const typeHint = () => {
+  const left = TNAME.map((n, t) => t).filter(t => !typeOpen(t));
+  if (!left.length) return null;
+  return left;
+};
+// the forge's choice of kind: the opened ones, then a single locked tile
+function typeTiles(cur, onPick) {
+  const open = openTypes();
+  const tiles = open.map(t => '<button class="tile ' + (t === cur ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { newSeen('tp' + t); onPick(t); }) + '>' + img(W['s' + t + '無2'].img, 34) + TNAME[t] + newTag('tp' + t) + '</button>');
+  const left = typeHint();
+  if (left) tiles.push('<button class="tile" style="border-width:2px;font-size:10px;opacity:.6" disabled><div style="height:34px;line-height:34px;font-size:16px">？？？</div>あと' + left.length + '種</button>');
+  return tiles.join('');
+}
+// a kind that has just opened is told in a small note, and the tile carries a NEW mark
+function typeWatch() {
+  if (!window.C10_READY) return;
+  if (!S.tp || typeof S.tp !== 'object') { S.tp = {}; openTypes().forEach(t => { S.tp[t] = 1; }); save(); return; }
+  openTypes().forEach(t => {
+    if (S.tp[t]) return;
+    S.tp[t] = 1;
+    newMark('tp' + t);
+    save();
+    if (typeof tip === 'function') tip('新しい武器種：' + TNAME[t] + 'が打てるようになった！');
+  });
+}
+setInterval(typeWatch, 2500);
+// kinds that are not yet open are not asked of the player (orders of the day, the weekly theme)
+const pickType = (h, avoid) => { const pool = openTypes().filter(t => t !== avoid); return pool[h % pool.length]; };
+
+// ----- the home card: three things to do -----
+function todayRows() {
+  const rows = [];
+  // short: today
+  if (isOpen('daily')) {
+    const d = dailyState();
+    const n = d.p.filter((x, k) => x >= DAILY_NEED[k]).length;
+    rows.push({ tag: '今日', t: '今日の注文　' + n + ' / 3', sub: n >= 3 ? '全部こなした！ また明日' : dailyText(d)[d.p.findIndex((x, k) => x < DAILY_NEED[k])], done: n >= 3, go: () => go('daily') });
+  } else {
+    rows.push({ tag: '今日', t: '炉で武器を打つ（これまで ' + (S.crafted || 0) + '本）', sub: '打つほど、新しいことが開く', go: () => { F.order = null; go('forge'); } });
+  }
+  // middle: the chapter
+  const g = GOALS[S.goal];
+  if (g) {
+    const [a, b] = g.c();
+    const ch = chapterOf(S.goal);
+    rows.push({ tag: '第' + ch.n + '章', t: g.t, sub: '進み ' + a + ' / ' + b + '　' + g.how, go: chapterInfo });
+  } else {
+    rows.push({ tag: 'やり込み', t: '章の目標はすべて達成！', sub: '塔・手帳・段位で、まだまだ上を目指せる', go: () => go('back') });
+  }
+  // long: the first of these that is open
+  if (isOpen('tower') && window.C6_READY) rows.push({ tag: '長い道', t: '果てなき塔　' + towerBest() + '階', sub: '託すで登る。毎週月曜に1階からの登り直し', go: () => go('tower') });
+  else if (isOpen('mbook') && window.C6_READY) { const n = Object.keys(mbook()).length; rows.push({ tag: '長い道', t: '名工の手帳　' + n + ' / 84', sub: '神業で打つと、新しい判が1つ押される', go: () => go('mbook') }); }
+  else if (isOpen('srank') && window.C6_READY) { const s = srState(); rows.push({ tag: '長い道', t: '鍛冶師の段位　' + s.L + '段', sub: '次の段まで あと ' + Math.max(0, s.need - s.xp), go: () => go('back') }); }
+  else rows.push({ tag: '長い道', t: '図鑑　' + dexCount() + '種', sub: '打ったことのない組み合わせを試そう', go: () => go('dex') });
+  return rows;
+}
+const todayCard = () => '<div class="card" style="padding:6px"><div class="small" style="text-align:left;margin:2px 4px 4px"><b>今日の3つ</b></div>' +
+  todayRows().map((r, i) => '<button class="card" style="width:100%;text-align:left;margin:0 0 4px;min-height:52px;background:' + (r.done ? '#e4f4dc' : ['#fff0c8', '#e4efff', '#f0e6ff'][i]) + '" ' + on(r.go) + '><span class="small" style="color:#8a4b1f">' + r.tag + '</span><br><b>' + r.t + '</b><br><span class="small">' + r.sub + '</span></button>').join('') + '</div>';
+
+// ----- the tab screens -----
+const tabBtn = (label, color, fn, sub, dot) => '<button style="height:58px;width:100%;margin-bottom:6px;background:' + color + ';text-align:left;padding:4px 10px" ' + on(fn) + '><b>' + label + '</b>' + (dot ? ' <b style="color:#d2452f">●</b>' : '') + (sub ? '<br><span class="small">' + sub + '</span>' : '') + '</button>';
+const lockedLine = n => n > 0 ? '<div class="card small" style="opacity:.7">？？？　これから開くものが ' + n + ' つあるよ</div>' : '';
+SCREENS.hubf = () => {
+  const items = BACK();
+  const open = items.filter(x => x[3]);
+  const nLock = items.length - open.length;
+  return head('工房', 'home') + (window.C6_READY ? srLine() : '') + todayCard() +
+    '<button class="on" style="height:62px;width:100%;margin-bottom:8px" ' + on(() => { F.order = null; go('forge'); }) + '>鍛冶をする</button>' +
+    (open.length ? '<div class="small" style="text-align:left;margin:4px 2px"><b>工房の設備</b></div>' : '') +
+    open.map(([k, n, c]) => '<button style="height:52px;width:100%;margin-bottom:6px;background:' + c + '" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>').join('') + lockedLine(nLock);
+};
+SCREENS.hubv = () => {
+  const dream = isOpen('dream') && typeof dsendReady === 'function' && dsendReady();
+  return head('冒険', 'home') + '<div class="card small" style="text-align:left">素材を集めたり、強敵を倒したりするところ。歩く操作は、冒険の中だけでいいよ。</div>' +
+    tabBtn('冒険の地図', 'var(--t-green)', () => go('map'), 'どこへ行くか選ぶ。強敵は依頼人に託すこともできる') +
+    (isOpen('tower') && window.C6_READY ? tabBtn('果てなき塔（' + towerBest() + '階）', 'var(--t-violet)', () => go('tower'), '託す武器の強さで登る') : '') +
+    (isOpen('dream') ? tabBtn('夢の回廊', 'var(--t-violet)', () => go('dream'), '星片や珍しい素材が手に入る', dream) : '') +
+    (R && R.field ? '<div class="card small">いま冒険の最中だよ。町へ戻るときは、右上の「移動」から。</div>' : '');
+};
+SCREENS.hubr = () => {
+  const cs = clientState();
+  const any = (isOpen('shelf') ? 1 : 0) + (isOpen('appr') ? 1 : 0) + (isOpen('daily') ? 1 : 0);
+  return head('依頼', 'home') +
+    tabBtn('依頼人たち', 'var(--t-gold)', () => go('clients'), cs.back ? '冒険から戻った人がいるよ' : cs.waiting > 0 ? '注文を聞いてくれる人がいるよ' : '注文を聞く、武器を渡す', cs.back > 0 || cs.waiting > 0) +
+    (isOpen('daily') ? tabBtn('今日の注文', 'var(--t-gold)', () => go('daily'), '毎日変わる3つの小さな注文') : '') +
+    (isOpen('shelf') ? tabBtn('展示棚と工房の評判', 'var(--t-sand)', () => go('shelf'), '自慢の武器を飾る') : '') +
+    (isOpen('appr') ? tabBtn('弟子の部屋', 'var(--t-green)', () => go('appr'), '留守のあいだも働いてくれる') : '') +
+    (isOpen('reno') ? tabBtn('工房の改築', 'var(--t-sand)', () => go('reno'), '棚・炉・看板を大きくする') : '') +
+    (!any ? '<div class="card small">これから、ここに開くものが増えていくよ。</div>' : '');
+};
+SCREENS.hubb = () => {
+  const mb = isOpen('mbook') && window.C6_READY ? Object.keys(mbook()).length : null;
+  return head('手帳', 'home') + (window.C6_READY ? srLine() : '') +
+    tabBtn('図鑑', 'var(--t-blue)', () => go('dex'), dexCount() + '種を見つけた') +
+    (mb !== null ? tabBtn('名工の手帳（スタンプ帳）', 'var(--t-gold)', () => go('mbook'), mb + ' / 84 マス。神業を出すと判が押される') : '') +
+    (isOpen('reso') ? tabBtn('相性の手帳', 'var(--t-blue)', () => go('reso'), '素材の組み合わせ') : '') +
+    tabBtn('説明書', 'var(--t-sand)', () => go('manual'), '遊び方と、開いた機能のまとめ') +
+    '<button style="height:52px;width:100%;margin-bottom:6px" ' + on(() => chapterInfo()) + '>今の章の目標を見る</button>';
+};
+
+// a red dot on the tab where something is waiting
+function tabDots() {
+  const bs = document.querySelectorAll('#tabs button');
+  if (bs.length < 6) return;
+  const nw = k => !!(S.newk && Object.keys(S.newk).some(x => x.startsWith(k)));
+  const dots = [
+    (isOpen('rest') && restReady()) || nw('tp') || nw('bench') || nw('ap_'),
+    typeof dsendReady === 'function' && isOpen('dream') && !!dsendReady(),
+    clientState().back > 0 || (typeof taleNews === 'function' && taleNews()) || (typeof rivalNews === 'function' && rivalNews()),
+    false, false, false
+  ];
+  ['工房', '冒険', '依頼', '手帳', 'カバン', '設定'].forEach((n, i) => { const want = n + (dots[i] ? '<b style="color:#d2452f">●</b>' : ''); if (bs[i].innerHTML !== want) bs[i].innerHTML = want; });
+}
+setInterval(tabDots, 1500);
+
+// the tab that is open is lit
+const TAB_OF = { hubf: 0, forge: 0, back: 0, hubv: 1, map: 1, tower: 1, dream: 1, hubr: 2, clients: 2, daily: 2, shelf: 2, appr: 2, reno: 2, hubb: 3, dex: 3, mbook: 3, reso: 3, manual: 3, bag: 4, settings: 5 };
+setInterval(() => {
+  const bs = document.querySelectorAll('#tabs button');
+  if (!bs.length) return;
+  const cur = screen === 'home' ? -1 : (TAB_OF[screen] === undefined ? -1 : TAB_OF[screen]);
+  bs.forEach((b, i) => b.classList.toggle('on', i === cur));
+}, 400);
+
+// the screens stop above the tab bar, so the tabs stay in reach
+const tabH = () => { const t = document.querySelector('#tabs'); if (t && t.offsetHeight) document.documentElement.style.setProperty('--tabh', t.offsetHeight + 'px'); };
+window.addEventListener('resize', tabH);
+setInterval(tabH, 2000);
+setTimeout(tabH, 50);
+window.C10_READY = 1;
 render();
 checkGoals();
 initCloud();
