@@ -3216,7 +3216,7 @@ const later = (dt, fn) => { if (Q) Q.later.push({ t: dt, fn }); };
 // faster swings, each a little lighter: more hits, more numbers, more melting
 const TEMPO = 1.7, HIT_K = 0.7;
 // evens out the twelve kinds in this kind of fight (measured on the same foes with the same rank)
-const TYPE_K = [1, 1.3, 0.9, 1, 0.8, 1.15, 1, 1.55, 0.95, 0.9, 1, 1.25];
+const TYPE_K = [0.95, 1.3, 0.89, 1, 0.69, 1.03, 1.1, 1.47, 1.2, 0.79, 1.7, 1.1];
 function fire(inst, t, ang, tgt) {
   const ml = mastLv(t);
   const base = atkOf(inst) * TYPES[t].mult * HIT_K * TYPE_K[t] * swapBoost();
@@ -3230,6 +3230,8 @@ function fire(inst, t, ang, tgt) {
   const y = P.y - 6;
   const shot = o => Q && Q.shots.push({ x, y, ang, r: 4 * k, life: 0.6, pierce: 0, hit: new Set(), mult: 1, style: 'slash', ...o, vx: Math.cos(o.ang === undefined ? ang : o.ang) * (o.v || 120) * sp, vy: Math.sin(o.ang === undefined ? ang : o.ang) * (o.v || 120) * sp, base, t0: o.life || 0.6 });
   const fan = (n, step) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step);
+  // for the weapons that loose several shots: the middle one carries the blow, the side ones add to it (so a lone foe is never hit weaker for it)
+  const fw = (i, n) => n < 2 ? 1 : (1 + 0.05 * ml) * (n === 2 ? 0.55 : Math.abs(i - (n - 1) / 2) < 0.6 ? (n % 2 ? 1 : 0.6) : 0.25);
   const share = n => n > 1 ? (1 + 0.12 * ml) / n * 1.15 : 1;
   // a second-nearest and third-nearest foe for weapons that learn to hit several
   const others = n => Q.foes.filter(e => e !== tgt && e.born <= 0).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y)).slice(0, n);
@@ -3237,7 +3239,7 @@ function fire(inst, t, ang, tgt) {
   Sound.play('sw' + t);
   if (t === 0) {
     const n = ml >= 4 ? 4 : ml >= 2 ? 3 : ml >= 1 ? 2 : 1;
-    fan(n, ml >= 2 ? 0.3 : 0.14).forEach(d => shot({ ang: ang + d, v: 130, r: 5 * k * (ml >= 3 ? 1.25 : 1), life: 0.5, pierce: 1 + pierce + (ml >= 3 ? 1 : 0), style: 'crescent', mult: share(n) }));
+    fan(n, ml >= 2 ? 0.3 : 0.14).forEach((d, i) => shot({ ang: ang + d, v: 130, r: 5 * k * (ml >= 3 ? 1.25 : 1), life: 0.5, pierce: 1 + pierce + (ml >= 3 ? 1 : 0), style: 'crescent', mult: fw(i, n) }));
   } else if (t === 1) {
     const r = 34 * k * (ml >= 1 ? 1.2 : 1);
     area(x, y, r, ang, ml >= 3 ? 1.6 : 1.2, base, { knock: 10, stunEvery: ml >= 3 ? 2 : 3 });
@@ -3260,7 +3262,7 @@ function fire(inst, t, ang, tgt) {
     if (ml >= 3 && Q) Q.marks.push({ mine: true, kind: 'c', x, y, r: r * 1.5, t: 0, delay: 0.25, base: base * 0.3 });
   } else if (t === 6) {
     const n = ml >= 4 ? 5 : ml >= 3 ? 3 : ml >= 1 ? 2 : 1;
-    fan(n, 0.12).forEach(d => shot({ ang: ang + d, v: 230, r: 2.5 * k, life: 0.5, pierce: pierce + 1 + (ml >= 2 ? 1 : 0), style: 'arrow', mult: share(n) }));
+    fan(n, 0.12).forEach((d, i) => shot({ ang: ang + d, v: 230, r: 2.5 * k, life: 0.5, pierce: pierce + 1 + (ml >= 2 ? 1 : 0), style: 'arrow', mult: fw(i, n) }));
   } else if (t === 7) {
     const n = ml >= 3 ? 3 : ml >= 1 ? 2 : 1;
     const ts = [tgt].concat(others(n - 1));
@@ -3277,7 +3279,7 @@ function fire(inst, t, ang, tgt) {
     if (ml >= 3) later(0.15, () => area(P.x, P.y - 6, 34 * k, ang + Math.PI, span, base * 0.6, {}));
   } else if (t === 10) {
     const n = ml >= 4 ? 7 : ml >= 2 ? 5 : ml >= 1 ? 4 : 3;
-    fan(n, 0.2).forEach(d => shot({ ang: ang + d, v: 150, r: 2.5 * k, life: 0.45, pierce: pierce + (ml >= 3 ? 1 : 0), style: 'knife', mult: 1.8 / n }));
+    fan(n, 0.2).forEach((d, i) => shot({ ang: ang + d, v: 150, r: 2.5 * k, life: 0.45, pierce: pierce + (ml >= 3 ? 1 : 0), style: 'knife', mult: 0.8 * fw(i, n) }));
   } else if (t === 11) {
     const r = 15 * k * (ml >= 4 ? 1.5 : ml >= 1 ? 1.25 : 1);
     [tgt].concat(others(ml >= 3 ? 2 : ml >= 2 ? 1 : 0)).forEach((e, i) => Q && Q.marks.push({ mine: true, kind: 'c', x: e.x, y: e.y - 6, r, t: 0, delay: 0.3, base: base * (i ? 0.8 : 1) }));
