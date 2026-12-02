@@ -46,6 +46,9 @@ button:focus-visible{outline:3px solid #2b55a5;outline-offset:2px}
 .tile.rr5,.eqc.rr5{background:#eadcff;border-color:#7a3fb0}
 .tile.rr6,.eqc.rr6{background:linear-gradient(135deg,#fff0b0,#ffd27a 55%,#fff6d0);border-color:#9a560a}
 .tile.rr7,.eqc.rr7{background:linear-gradient(135deg,#d8fff4,#bfe8ff 50%,#f0e0ff);border-color:#1f6f9a}
+.tile.rr8,.eqc.rr8{background:linear-gradient(135deg,#f4e4c4,#d8b880 50%,#f8ecd0);border-color:#6a4a1a}
+.tile.rr9,.eqc.rr9{background:linear-gradient(135deg,#ffd8e8,#ffe9a8 35%,#d8e8ff 70%,#f0d0ff);border-color:#b0205a}
+.rc8{border-left:7px solid #6a4a1a}.rc9{border-left:7px solid #b0205a}
 .tile.on,.eqc.on{box-shadow:0 0 0 3px #ffb23e inset}
 .rc1{border-left:7px solid #9a9094}.rc2{border-left:7px solid #4d6a8c}.rc3{border-left:7px solid #23724a}.rc4{border-left:7px solid #2b55a5}.rc5{border-left:7px solid #7a3fb0}.rc6{border-left:7px solid #c98a1a}.rc7{border-left:7px solid #1f6f9a}
 .rsp,.rlg{position:relative;overflow:hidden}
@@ -195,9 +198,9 @@ const M = Object.fromEntries(DATA.M.map(m => [m.id, m]));
 const W = DATA.W;
 const TNAME = DATA.TNAME;
 const MID = Object.fromEntries(DATA.M.map(m => [m.n, m.id]));
-const RANKS = ['', '凡鉄', '精鋼', '業物', '大業物', '霊器', '神器', '天外'];
-const RCOL = ['', '#6e6468', '#4d6a8c', '#23724a', '#2b55a5', '#7a3fb0', '#9a560a', '#1f6f9a'];
-const ATK = [0, 10, 16, 25, 34, 44, 56, 100];
+const RANKS = ['', '凡鉄', '精鋼', '業物', '大業物', '霊器', '神器', '天外', '太古', '神話'];
+const RCOL = ['', '#6e6468', '#4d6a8c', '#23724a', '#2b55a5', '#7a3fb0', '#9a560a', '#1f6f9a', '#6a4a1a', '#b0205a'];
+const ATK = [0, 10, 16, 25, 34, 44, 56, 100, 125, 150];
 // mult: damage, spd: seconds between hits
 const TYPES = [
   { mult: 1.17, spd: 1.0, d: '万能。時々受け流して被害を半分にする' },
@@ -233,7 +236,7 @@ const FXK = [
 ];
 const FX = {};
 FXK.forEach(([k, n, label, v, u]) => v.forEach((x, i) => { FX[k + i] = { k, v: x, q: i, n: n + ['・小', '・中', '・極'][i], t: label + ' +' + x + u }; }));
-const FXCOUNT = [0, 0, 1, 1, 2, 3, 4, 5];
+const FXCOUNT = [0, 0, 1, 1, 2, 3, 4, 5, 5, 6];
 function rollFx(rank, rnd = Math.random) {
   const odds = rank <= 2 ? [80, 18, 2] : rank === 3 ? [62, 30, 8] : rank === 4 ? [40, 42, 18] : [20, 45, 35];
   const kinds = FXK.map(f => f[0]);
@@ -325,7 +328,8 @@ function relicSum(inst, k) {
 }
 const markSum = (inst, k) => (inst.ms || []).reduce((s, c) => s + (c && c.slice(0, -1) === k ? RB[k][1][+c.slice(-1)] : 0), 0);
 function fxSum(inst, k) { return (inst.cu && inst.cu[0] === k ? inst.cu[1] : 0) + markSum(inst, k) + relicSum(inst, k) + inst.fx.concat(inst.st || []).reduce((s, f) => s + (FX[f] && FX[f].k === k ? FX[f].v : 0), 0); }
-const RELIC_ATK = [0, 36, 48, 64, 84, 110];
+// 太古 (old iron, raised above 天外 in 2026-12): tier 壱〜伍
+const RELIC_ATK = [0, 112, 117, 122, 128, 135];
 // weapons from underground never leave the smithy's hands
 const isDeep = inst => W[inst.w].kind === 'legend' || W[inst.w].kind === 'relic' || W[inst.w].kind === 'story' || W[inst.w].kind === 'tengai' || !!inst.evo;
 // weapons that must not be sold, melted or handed over: the precious ones and the favourites
@@ -352,7 +356,7 @@ function atkOf(inst) {
   let a = inst.tier ? RELIC_ATK[inst.tier] : ATK[inst.r];
   if (inst.fine) a *= 1.2;
   if (w.kind === 'secret') a *= 1.1;
-  if (w.kind === 'legend') a *= [1.1, 1.3, 1.5][inst.aw || 0];
+  if (w.kind === 'legend') a *= [1, 1.1, 1.2][inst.aw || 0];
   if (inst.bp) a *= 1 + inst.bp / 100;
   if (inst.il) a *= 1 + inst.il / 100;
   if (inst.fu) a *= 1 + (4 * Math.min(10, inst.fu) + Math.max(0, inst.fu - 10)) / 100;
@@ -792,7 +796,7 @@ function sanitize(d) {
   if (!Array.isArray(d.depth)) { s.depth = s.bosses.map(b => b > 0 ? 5 : 0); s.road = [s.bosses[0] > 0 ? 1 : 0, s.bosses[1] > 0 ? 1 : 0]; }
   // three-depth saves: a beaten lord counts as all five depths
   else if (!d.layout) s.depth = s.depth.map((v, i) => s.bosses[i] > 0 ? 5 : Math.min(2, +v || 0));
-  const fix = i => ({ ...(+i.kc > 0 ? { kc: Math.floor(+i.kc) } : {}), ...(i.bk && typeof i.bk === 'object' ? { bk: Object.fromEntries(Object.entries(i.bk).filter(([k, n]) => /^[a-z]+$/.test(k) && +n > 0).map(([k, n]) => [k, Math.floor(+n)])) } : {}), ...(Array.isArray(i.cu) && i.cu.length === 2 && ['hp', 'def', 'spd', 'crit', 'gauge'].includes(i.cu[0]) ? { cu: [i.cu[0], +i.cu[1]] } : {}), ...fixWeaponExtra(i), u: +i.u, w: i.w, r: W[i.w] && W[i.w].kind === 'tengai' ? 7 : Math.max(1, Math.min(6, +i.r || 1)), fine: !!i.fine, grown: !!i.grown, evo: i.evo && W[i.w] && (W[i.w].kind === 'secret' || W[i.w].kind === 'junk') ? 1 : 0, wins: +i.wins || 0, bp: Math.max(0, Math.min(80, +i.bp || 0)), tr: (Array.isArray(i.tr) ? i.tr : []).filter(t => TRAITS[t]).slice(0, 4), ...legendPart(i), night: !!i.night, fu: Math.max(0, Math.min(99, Math.floor(+i.fu || 0))), fx: (i.fx || []).filter(f => FX[f]), from: (i.from || []).filter(m => M[m]) });
+  const fix = i => ({ ...(+i.kc > 0 ? { kc: Math.floor(+i.kc) } : {}), ...(i.bk && typeof i.bk === 'object' ? { bk: Object.fromEntries(Object.entries(i.bk).filter(([k, n]) => /^[a-z]+$/.test(k) && +n > 0).map(([k, n]) => [k, Math.floor(+n)])) } : {}), ...(Array.isArray(i.cu) && i.cu.length === 2 && ['hp', 'def', 'spd', 'crit', 'gauge'].includes(i.cu[0]) ? { cu: [i.cu[0], +i.cu[1]] } : {}), ...fixWeaponExtra(i), u: +i.u, w: i.w, r: W[i.w] && W[i.w].kind === 'tengai' ? 7 : W[i.w] && W[i.w].kind === 'relic' ? 8 : W[i.w] && W[i.w].kind === 'legend' ? 9 : Math.max(1, Math.min(6, +i.r || 1)), fine: !!i.fine, grown: !!i.grown, evo: i.evo && W[i.w] && (W[i.w].kind === 'secret' || W[i.w].kind === 'junk') ? 1 : 0, wins: +i.wins || 0, bp: Math.max(0, Math.min(80, +i.bp || 0)), tr: (Array.isArray(i.tr) ? i.tr : []).filter(t => TRAITS[t]).slice(0, 4), ...legendPart(i), night: !!i.night, fu: Math.max(0, Math.min(99, Math.floor(+i.fu || 0))), fx: (i.fx || []).filter(f => FX[f]), from: (i.from || []).filter(m => M[m]) });
   s.inv = s.inv.filter(i => i && W[i.w]).map(fix);
   const pad = (a, n) => Array.from({ length: n }, (_, k) => Math.max(0, +((a || [])[k]) || 0));
   // the mine's queen did not drop this before the volcano road needed it
@@ -991,8 +995,8 @@ function show(html, buttons = [['とじる', null]]) {
 function closeModal() { modal.classList.remove('show'); }
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const img = (src, w, h = w, extra = '', alt = '') => '<img src="' + src + '" alt="' + alt + '" style="width:' + w + 'px;height:' + h + 'px;' + extra + '">';
-const badge = inst => '<span class="badge" style="background:' + (W[inst.w].kind === 'legend' ? '#8a1f5a' : W[inst.w].kind === 'relic' ? '#2e5450' : RCOL[inst.r]) + '">' + (W[inst.w].kind === 'legend' ? '伝説' : W[inst.w].kind === 'relic' ? '古鉄' + TIER[inst.tier] : RANKS[inst.r]) + (inst.fine ? '・銘品' : '') + '</span>';
-const wname = inst => (inst.gen > 1 ? ['', '', '二', '三', '四', '五', '六', '七', '八', '九'][inst.gen] + '代目 ' : '') + (inst.grown ? '化けた' : '') + (inst.mei ? '「' + inst.mei + '」' : inst.alt && W[inst.alt.w] ? W[inst.w].n + '／' + W[inst.alt.w].n : W[inst.w].n) + (inst.soul && inst.soul.lv >= 3 ? '・真' : '') + (inst.aw > 1 ? '・極' : '') + (inst.evo ? '・ネオ' : '') + (inst.fu ? ' +' + inst.fu : '');
+const badge = inst => '<span class="badge" style="background:' + (W[inst.w].kind === 'legend' ? '#8a1f5a' : W[inst.w].kind === 'relic' ? '#2e5450' : RCOL[inst.r]) + '">' + (W[inst.w].kind === 'legend' ? '神話' : W[inst.w].kind === 'relic' ? '太古' + TIER[inst.tier] : RANKS[inst.r]) + (inst.fine ? '・銘品' : '') + '</span>';
+const wname = inst => (inst.gen > 1 ? ['', '', '二', '三', '四', '五', '六', '七', '八', '九'][inst.gen] + '代目 ' : '') + (inst.grown ? '化けた' : '') + (window.C4_READY && inst.gd >= 4 ? markOf(inst) : '') + (inst.mei ? '「' + inst.mei + '」' : inst.alt && W[inst.alt.w] ? W[inst.w].n + '／' + W[inst.alt.w].n : W[inst.w].n) + (inst.soul && inst.soul.lv >= 3 ? '・真' : '') + (inst.aw > 1 ? '・極' : '') + (inst.evo ? '・ネオ' : '') + (inst.fu ? ' +' + inst.fu : '');
 const elName = e => e || '無';
 const head = (title, back = 'home', right = '') => '<div class="head"><button ' + on(() => go(back)) + '>戻る</button><h1>' + title + '</h1><div class="small" style="min-width:56px;text-align:right">' + right + '</div></div>';
 const talk = text => '<div class="card row">' + img(G.spirit, 32, 36, '', '火の精霊') + '<div class="small grow">' + text + '</div></div>';
@@ -1068,21 +1072,18 @@ SCREENS.forge = () => {
     orderBanner() + (isOpen('night') ? '<div class="card small" style="background:' + (isNight() ? '#e2dcff' : '#fff2b8') + '">' + (isNight() ? '☾ 月の鍛冶：付与効果が増えることがある。光と闇の秘伝は威力+10%' : '☀ 太陽の鍛冶：威力+5%（火属性は+10%）') + '</div>' : '') + '<div class="g6">' + types + '</div><div class="small">' + TNAME[F.type] + '：' + TYPES[F.type].d + '</div>' +
     '<div class="blue"><div style="display:flex;justify-content:center"><img src="' + p.shadow + '" alt="" style="width:104px;height:104px;' + (p.show ? '' : 'filter:brightness(0);opacity:.55') + '"></div>' +
     '<div class="card between small" style="margin-bottom:8px"><div>' + p.name + '</div><div>' + p.sub + '</div></div><div class="g4">' + slots + '</div>' + heatRow() + (window.C2_READY ? qualRow() + duoRow() : '') + boardHtml() + '</div>' +
-    '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ</button></div>' +
+    '<div class="g2"><button style="height:56px;background:var(--orange);font-size:18px" ' + (canForge() ? '' : 'disabled') + ' ' + on(hammer) + '>叩いて打つ</button><button style="height:56px" ' + (canForge() ? '' : 'disabled') + ' ' + on(() => craft(null)) + '>省略して打つ' + (window.C4_READY ? '<br><span class="small">（' + GRADES[skipGrade(F.type)] + '）</span>' : '') + '</button></div>' +
     '<div class="small">素材の袋（' + pickName() + 'に使える物。数字は素材ランク）</div>' + (window.C3_READY ? matTabs(usable0) : '') + (window.M2_READY ? searchBox() : '') + filterBar(usable, 'forge', READ_MAT) + '<div class="g3">' + (list || (usable.length ? NONE_MATCH : '<div class="small">使える素材がないよ。冒険や町の商人で手に入れよう。</div>')) + '</div>' +
     ([...new Set(forgeTraits().filter(Boolean))].map(t => '<div class="card small" style="background:#f6e4ff"><b>' + TRAITS[t].n + '</b>：' + TRAITS[t].d + '</div>').join('')) +
     (isOpen('process') ? '<button class="small" ' + on(() => go('bag', { tab: 'process' })) + '>素材を加工して上位素材を作る</button>' : '') +
-    (isOpen('armor') ? '<button style="height:50px;background:#cfe4dc;flex-shrink:0" ' + on(() => go('armory')) + '>防具の台（鎧・指輪）</button>' : '<button disabled>？？？</button>') +
-    (isOpen('tengai') ? '<button style="height:50px;background:#e0f4ff;flex-shrink:0" ' + on(() => go('tengai')) + '>天の炉</button>' : '<button disabled>？？？</button>') +
-    (isOpen('bench') ? '<button style="height:50px;background:#e8dcff;flex-shrink:0" ' + on(() => go('rune')) + '>組み替えの台（刻印・変形・銘）</button>' : '') + (shrineOpen() ? '<button style="height:50px;background:#f4e4d0;flex-shrink:0" ' + on(() => { FU = { base: 0, mat: 0, pick: '', drop: undefined }; go('fuse'); }) + '>継承の祠（溶かし込む・進化）</button>' : '') + (isOpen('memory') ? '<button style="height:50px;background:#ffe9a8;flex-shrink:0" ' + on(() => go('memory')) + '>欠片の記憶（' + memDone() + ' / ' + MEMS.length + '）</button>' : '') +
-    '<div class="g2">' + [['wtheme', '週替わりのお題', '#ffe3a8'], ['dummy', '試し斬り場', '#f4dcc0'], ['appr', '弟子の部屋', '#e4f4dc'], ['reso', '相性の手帳', '#e8f0ff']].filter(([k]) => isOpen(k)).map(([k, n, c]) => '<button style="height:48px;background:' + c + '" ' + on(() => go(k)) + '>' + n + '</button>').join('') + '</div>';
+    (window.C4_READY ? backBtn() : '');
 };
 AFTER.forge = () => once('forge', '形を選んで、<b>刃・柄・装飾</b>に素材を入れよう。属性は素材で決まるよ（刃がいちばん効く）。<br>「<b>叩いて打つ</b>」で3段の打ち込み。うまいほど良い武器に！');
 
 let hammerTimer = null;
 function craft(score, cores = 0, grade) {
   // 省略 always comes out as 良
-  if (score === null && grade === undefined) { score = 2; grade = 1; }
+  if (score === null && grade === undefined) { grade = window.C4_READY ? skipGrade(F.type) : 1; score = [1, 2, 3, 3][grade]; }
   if (!canForge()) return;
   if (window.M2_READY) redoNote(score, cores, grade);
   const ids = F.slots.slice(0, slotCount()).filter(Boolean);
@@ -1214,6 +1215,7 @@ SCREENS.map = () => {
     else send = '<button disabled>全員が作業中<br><span class="small">' + (w.busy ? 'あと' + w.next + '分' : '受け取り待ち') + '</span></button>';
     if (w.ready) extra += '<button class="on" ' + on(collect) + '>採集係' + w.ready + '人の成果を受け取る</button>';
     const cleared = stage < S.depth[sel];
+    if (window.C4_READY) extra += entrustBtn(sel, stage);
     if (cleared) extra += '<button style="height:56px;background:#ffd9cf" ' + on(() => rematch(sel, stage)) + '>ボスに再挑戦：' + a.stages[stage].boss.n + '<br><span class="small">道のりを省いてすぐ戦闘</span></button>';
     if (!isOpen('auto')) extra += '<button disabled>？？？</button>';
     else extra += '<button ' + (cleared ? '' : 'disabled') + ' ' + on(() => auto(sel, stage)) + '>おまかせ探索<br><span class="small">' + (cleared ? '何回でも・1タップで素材を受け取る' : 'この深さの強敵を倒すと使えます') + '</span></button>';
@@ -1466,7 +1468,7 @@ function afterBattle(done) {
 }
 
 // ---------- bag ----------
-const sellPrice = i => [0, 10, 30, 80, 200, 450, 900][i.r] * (W[i.w].kind === 'secret' ? 2 : 1);
+const sellPrice = i => [0, 10, 30, 80, 200, 450, 900, 1500, 2500, 4000][i.r] * (W[i.w].kind === 'secret' ? 2 : 1);
 const RECIPES = [['鋼塊', [['凡鉄塊', 3]]], ['赤熱鋼', [['鋼塊', 1], ['赤錆鉄', 3]]], ['蒼水鋼', [['鋼塊', 1], ['清流石', 3]]], ['翠風鋼', [['鋼塊', 1], ['翠鉱', 3]]], ['剛岩鋼', [['鋼塊', 1], ['土鉄', 3]]], ['紫電鋼', [['鋼塊', 1], ['雷鉱', 3]]]];
 SCREENS.bag = () => {
   const tab = !arg.tab || arg.tab === 'weapon' ? 'equip' : arg.tab;
@@ -1502,7 +1504,7 @@ function detail(u) {
   else if (i.fx.length && S.crystal > 0) btns.push(['付与効果を再抽選（結晶1）', () => reroll(i)]);
   if (w.kind === 'legend') btns.push(['魔石の穴を開く', () => go('socket', { u })], ['固有スキルを打ち直す（星片' + REROLL_FRAGS + '）', () => rerollSkill(u)]);
   if (w.kind === 'tengai') btns.push(['魔石の穴を開く', () => go('socket', { u })]);
-  if (w.kind === 'relic') btns.push(['古鉄の工房で鍛え直す', () => go('reforge', { u })]);
+  if (w.kind === 'relic') btns.push(['太古の工房で鍛え直す', () => go('reforge', { u })]);
   if (!eq && S.inv.length > 1 && !lockedW(i)) {
     btns.push(['売る（' + sellPrice(i) + '金）', () => confirmGone(i, '売る', () => { S.gold += sellPrice(i); })]);
     btns.push(['分解する', () => confirmGone(i, '分解する', () => {
@@ -1945,7 +1947,7 @@ const TOWN_SPOTS = [
   mk('lot1', 'outskirts', '継承の祠', '祠を訪ねる', box(10,52,62,96), 36, 104, () => { FU = { base: 0, mat: 0, pick: '', drop: undefined }; go('fuse'); }),
   mk('lot2', 'outskirts', '水車小屋', '水車小屋を見る', box(82,94,134,138), 108, 146, () => go('build', { id: 'mill' })),
   mk('lot3', 'outskirts', '訓練場', '訓練場を見る', box(10,140,62,182), 36, 188, () => go('build', { id: 'hall' })),
-  mk('dungeon', 'outskirts', '忘れじの地下宮', '地下宮へ', box(88,44,128,72), 106, 80, () => go('dungeon')),
+  mk('dungeon', 'outskirts', '封じられた地下宮', '地下宮', box(88,44,128,72), 106, 80, () => tip('地下宮は封じられた。太古と神話の工房は継承の祠へ移ったよ')),
   mk('out_back', 'outskirts', '町への道', '町へ戻る', box(124,212,144,238), 136, 224, door('town', 16, 304, 'right'))
 ];
 // things that are not open yet are only ？？？
@@ -2030,10 +2032,10 @@ const GROUPS = [
   ['調合小屋', ['pot', 'tool', 'book']],
   ['町の広場', ['d_forge', 'garden', 'inn', 'shop', 'library', 'shrine', 'black']],
   ['冒険の門', ['map', 'tent', 'camp']],
-  ['町はずれ', ['out_back', 'lot1', 'lot2', 'lot3', 'dungeon']]
+  ['町はずれ', ['out_back', 'lot1', 'lot2', 'lot3']]
 ];
 // only the places one goes to most
-const MOVE_TO = ['anvil', 'counter', 'pot', 'shop', 'inn', 'map', 'tent', 'out_back', 'lot1', 'dungeon'];
+const MOVE_TO = ['anvil', 'counter', 'pot', 'shop', 'inn', 'map', 'tent', 'out_back', 'lot1'];
 function openMove() {
   const away = P.sc === 'field';
   const btn = id => {
@@ -2324,7 +2326,7 @@ function goalText() {
   if (w.ready) return '採集係が帰ってきた！ 冒険の門の天幕へ';
   if (stallReady()) return '売り台の武器が売れた！ 工房で代金を受け取ろう';
   const g = GOALS[S.goal];
-  return g ? 'ヒント：' + g.how : isOpen('dungeon') ? '町はずれの地下宮で、星片を集めよう' : '';
+  return g ? 'ヒント：' + g.how : isOpen('dungeon') ? '夢の回廊で星片と太古の部品を集めて、太古・神話の武器を打とう' : '';
 }
 function worldHud() {
   if (!$('#wgold')) return;
@@ -2705,16 +2707,13 @@ const MANUAL = [
   ['素材の気質', '野で拾う素材に、ときどき気質がつく。澄んだ＝効果が一段上がることがある。重い＝威力+6%。荒い＝威力+10%だが打つのが難しい。脈打つ＝大成功が出やすい。古びた＝効果が増えることがある。鍛冶の画面で紫の札を選ぶと使える。袋を落とすと一緒に失うことがある。', 'trait'],
   ['工房の売り台', '工房の左下。装備していない武器を3本まで並べられる。値段は安く・ふつう・高くの3つで、高いほど時間がかかる。売れたら代金を受け取る。売れる前なら下げて戻せる。', 'stall'],
   ['町の復興', '町はずれの空き地に建物を建てる。素材・資金・装備していない武器1本（いちばん弱い物）を納める。3段階まで。水車小屋は素材がたまり、訓練場は依頼人の冒険が早くなり、戦闘も有利になる。', 'town'],
-  ['忘れじの地下宮', '町はずれの奥。1階ずつ戦って潜る（戦いは自動）。勝つたびに「帰る」か「次の階へ」を選ぶ。5階ごとに番人がいて、倒すと次はその先から始められる。欠片と魔石を持ち帰ろう。倒れると、この回の欠片の半分を失う（逃げると4分の1）。魔石と武器はなくならない。深いほど集まる伝説の種類が増える（1階〜4種、11階〜8種、21階〜12種）。途中で画面を閉じると、その回の収穫はなくなる。', 'dungeon'],
-  ['伝説の武器', '同じ欠片を12個と3000金で打てる。固有スキルは打つたびにランダムで、欠片4個で打ち直せる。穴が3つあり、魔石は何度でも付け替えられる。地下宮で使って勝つと覚醒がすすみ、15勝で姿と名前が変わり、45勝で「極」になる。必殺技はその一本だけのもの。売る・分解する・渡す・溶かすことはできない。', 'dungeon'],
-  ['古鉄武器', '地下宮の5階の番人を倒すと解放。拾った部品のうち、同じ式（壱・弐・参）を3つ選んで好きな形に組む。2つ以上そろった属性が武器の属性になり、3つそろうと弱点威力+10%。部品の「攻撃」「会心」もそのまま付く。式は深いほど上がる（1階〜壱、8階〜弐、15階〜参、21階〜肆、28階〜伍）。式が高いほど威力と体力が大きい。', 'relic'],
-  ['古鉄の復元と打ち直し', '古鉄屑で5枠を1つずつ復元する。中身も強さ（無印〜★★★）もランダムで、深く潜った記録があるほど良い目が出やすい。5枠が埋まると打ち直し。2つまで固定でき、結果を見て元のままも選べる。いらない武器は分解すると古鉄屑になる。', 'relic'],
-  ['激化', '地下20階以上まで潜ると使える。20階から下の番人が落とす深淵の雫と古鉄屑で、攻撃・会心・属性のどれかを選ぶ。強みと弱みが付き、固有スキル（伝説より弱め）がランダムで1つ付く。何度でもやり直せる。', 'relic'],
-  ['器の中に潜る', '地下10階まで潜り、伝説か古鉄の武器を持っていると解放。装備している伝説・古鉄を選んで潜る。1層勝つごとにその武器の深さが1上がり、攻撃+1%（最大50）。10層ごとにランダムな「器の刻印」が付き、古鉄屑80で打ち直せる。5層ごとに守り手。負けても逃げても、育った分は残る。次はいつでも続きの層から。', 'inner'],
-  ['週替わりの番人', '地下15階まで潜ると解放。月曜ごとに相手と条件が入れ替わる。体力満タンの一戦で、何度でも挑み直せる。強さは自分の最深階に合わせて変わる（36階分が上限）。その週に初めて倒すと、番人の印・深淵の雫・古鉄屑がもらえる。番人の印は古鉄の鍛え直しで使い、選んだ復元の枠に★★か★★★が付く（結果を見て元のままも選べるが、印は戻らない）。', 'weekly'],
+  ['神話の武器', 'いちばん上のレア度（天外＜太古＜神話）。継承の祠の「神話」タブで、同じ武器種の太古の武器1本と星片24個・金で打つ（太古の武器は消える）。固有スキルは打つたびにランダムで、星片4個で打ち直せる。夢の回廊で勝つと覚醒が進む。'],
+  ['太古の武器', '天外の上のレア度。継承の祠の「太古」タブで、同じ武器種の天外1本と、同じ式の太古の部品3つ、金で組む（天外は消える）。部品と太古の屑は、物語を終えた後の夢の回廊で手に入る。'],
+  ['太古の復元と打ち直し', '太古の屑で5枠を1つずつ復元する。中身も強さ（無印〜★★★）もランダムで、深く潜った記録があるほど良い目が出やすい。5枠が埋まると打ち直し。2つまで固定でき、結果を見て元のままも選べる。いらない武器は分解すると太古の屑になる。', 'relic'],
+  ['激化', '夢の回廊で深さ3まで行くと使える。太古の屑と深淵の雫（夢の回廊の深いところで手に入る）で、太古の武器を激化させる。'],
   ...DATA.REG.map((reg, k) => [reg.n, '深さは5段階。ここの素材はランク' + reg.rank + 'で、' + RANKS[reg.rank] + 'の武器が打てる。浅い所ではひとつ下のランクも混じる。' + (reg.road.ending ? '物語の後のおまけの地域で、敵はとても強い。進化した秘伝や天外があると心強い。' : '主の素材は、次の道づくりに使う。'), 'reg' + (k + 3)]),
   ['災厄の座', '忘れられた王都の主を倒すと開く。冒険の地図の「災厄の座へ」から。焔（弱点は水）・淵（弱点は雷）・常夜（弱点は光）の三つの姿を続けて倒す。姿の間に体力が35%回復する。負けても何も失わない。一度勝てば物語は完結で、その後も何度でも挑める。', 'final'],
-  ['防具', '湖への橋をかけると解放。鍛冶の画面の下か持ち物から「防具の台」へ。鎧は地金・裏地・飾り、指輪は石・芯の素材で仕立てる（失敗はない）。属性とランクは主に地金（石）で決まる。鎧は体力と被害軽減、同じ属性の敵からの傷を減らす。指輪は同じ属性の武器の威力を上げ、ランダムな効果が付く。身につけられるのは1つずつ。', 'armor'],
+  ['防具', '湖への橋をかけると解放。工房の奥か持ち物から「防具の台」へ。鎧は地金・裏地・飾り、指輪は石・芯の素材で仕立てる（失敗はない）。属性とランクは主に地金（石）で決まる。鎧は体力と被害軽減、同じ属性の敵からの傷を減らす。指輪は同じ属性の武器の威力を上げ、ランダムな効果が付く。身につけられるのは1つずつ。', 'armor'],
   ['進化', '秘伝の武器と化けた珍品が対象。その武器で20回勝ち、地域の主の素材3個（武器のランクが高いほど先の地域の主）とお金を用意して、持ち物の武器の画面で進化させる。名前に「ネオ」が付き、威力が25%上がり、効果が1つ強くなる（すべて最大なら1つ増える）。', 'evo'],
   ['天外', '物語を終えると解放される「天の炉」で打つ、各武器種に1本ずつの最上位武器。進化した秘伝の武器（同じ武器種）を元にして、神器の地金と宝飾を1つずつ、星片15個を使う。星片は地下宮・夢の回廊などで手に入る。地金と宝飾の属性は秘密で、ヒントは結晶で開ける。間違えても素材は減らず、片方が合っていれば手応えがある。効果は5つと固有スキル、魔石の穴が3つ。器の中にも潜れる。', 'tengai'],
   ['希少素材', '地域の主を倒すと、その地域の採集で見つかるようになる、ふちが光る素材。地域ごとに12種類で、ふつうの素材の半分ほどの見つかりやすさ。深さが浅いと出ない物もある。使いたい素材は、素材の詳細で目印を付けると見つかりやすい。これを使う秘伝が地域ごとに4本ある。', 'rare0'],
@@ -2726,7 +2725,7 @@ const MANUAL = [
   ['天気の祈り', '鉱山の大扉を開き、天気が解放された後に使える。ベッドか冒険の地図から、結晶2個を使って天気（晴れ・雨・霧）と昼夜を選ぶ。昼夜を変えると時間が進むので、取り寄せの品も届く。採集に出ている間は使えない。', 'pray'],
   ['炉の燃料', '鉱山の大扉を開くと使える。鍛冶の設計図の「燃料」枠に入れると大成功しやすくなり、失敗も少ししにくくなる。入れなくても打てる。ランク1〜6で、上がるほどよく効く（+4%〜+15%）。武器よりランクが低い燃料は効き目が半分。武器と同じ属性なら威力+3%。野の鉱脈や古木で拾え、よろず屋でも木炭を売っている。焼き入れの名が付く素材は焼き入れ枠に、炭や残り火は燃料枠にも入る。', 'fuel'],
   ['焼き入れ液', '鉱山の主を倒すと使える。設計図の「焼き入れ」枠に入れると、付与効果の質が一段上がることがあり（8%〜30%）、効果がひとつ増えることもある（4%〜25%）。武器よりランクが低いと効き目が半分。武器と同じ属性なら威力+3%。野の魔物や宝箱から出る。', 'quench'],
-  ['地下宮の素材', '地下宮を1階でも進むと解放。地下宮の魔物は、ここでしか手に入らない素材を落とす（主の階は2〜3個、ほかは半分の確率で1個）。10階ごとに出る素材が変わり、地下41階より下が最後の組。いる階の組から6割、残りは浅い組から出る。持ち帰りは欠片と同じで、力尽きると半分。素材ごとの秘伝武器が10本ある。交換所でも扱う（行商人の取り寄せはできない）。', 'dunmat'],
+  ['地下宮の素材', '物語を終えると、夢の回廊の深いところで手に入るようになる（地下宮は封じられた）。'],
   ['変異種', '森の主を倒すと解放。冒険の野にまれに光り輝く変異種が現れる（危険な道と霧の日は出やすい）。体力と攻撃が高いが、倒すと地域ごとの「変異種の落とし物」を必ず落とす。', 'variant'],
   ['隕鉄・星の素材', '流れ星の夜、野に落ちた星を拾うと、半分の確率で星の欠片の代わりに地域ごとの隕鉄・星の素材が出る。', 'starmat'],
   ['古代機械の部品', '鉱山の主を倒すと解放。鉱山から先の野の奥の区画（3区画目から）や危険な道に、古代のからくりが埋もれていることがある。触れると古代機械の部品が出る。', 'machine'],
@@ -3019,7 +3018,7 @@ const LAND_RANK = [2, 3, 3, 4, 5, 6, 6, 4, 5, 6, 6, 6];
 const POST_K = { 6: [1.6, 1.25, 1.3], 10: [1.9, 1.38, 1.4], 11: [2.25, 1.5, 1.6] };
 const postK = (a, i) => (POST_K[a] ? POST_K[a][i] : 1) * (R && R.dream ? R.dream.k : 1);
 const landRank = a => a < LAND_RANK.length - 1 || a === 6 ? LAND_RANK[a] : regRank(a);
-const overpower = (inst, e) => e.boss || !R || R.ar.room ? 1 : 1 + 0.3 * Math.max(0, Math.min(7, inst.r) - landRank(R.area));
+const overpower = (inst, e) => e.boss || !R || R.ar.room ? 1 : 1 + 0.3 * Math.max(0, Math.min(9, inst.r) - landRank(R.area));
 // a breather after each cleared section
 const SECTION_HEAL = 0.1;
 function makeFoe(n, img_, el, hp, atk, o = {}) {
@@ -4080,7 +4079,7 @@ function dunDrop() {
     for (let i = 0; i < n; i++) { const k = rollPart(R.floor); R.parts[k] = (R.parts[k] || 0) + 1; got.push('部品「' + partName(k) + '」'); }
     const scrap = (2 + Math.floor(R.floor / 3)) * (lord ? 4 : 1);
     R.scrap += scrap;
-    got.push('古鉄屑' + scrap);
+    got.push('太古の屑' + scrap);
     if (lord && R.floor >= 20) { R.drop++; got.push('深淵の雫'); }
   }
   dunMatDrop(lord).forEach(n => got.push(n));
@@ -4146,7 +4145,7 @@ function dunEnd(keep, title) {
   S.dun.drop += R.drop;
   S.star += (R.ten || 0) * 5;
   S.gold += R.gold;
-  const html = '<div style="font-size:17px">' + title + '</div><div class="small">' + R.cleared + '階分を突破</div>' + fragLines(frags) + stoneLine(R.stones) + dm + (R.ten && false ? '<div>天のかけら +' + R.ten + '</div>' : '') + (sumOf(parts) || R.scrap ? '<div class="small">古鉄の部品 ' + sumOf(parts) + '個・古鉄屑 ' + (R.scrap + over * 4) + (R.drop ? '・深淵の雫 ' + R.drop : '') + '</div>' : '') + '<div class="small">' + R.gold + '金</div>';
+  const html = '<div style="font-size:17px">' + title + '</div><div class="small">' + R.cleared + '階分を突破</div>' + fragLines(frags) + stoneLine(R.stones) + dm + (R.ten && false ? '<div>天のかけら +' + R.ten + '</div>' : '') + (sumOf(parts) || R.scrap ? '<div class="small">太古の部品 ' + sumOf(parts) + '個・太古の屑 ' + (R.scrap + over * 4) + (R.drop ? '・深淵の雫 ' + R.drop : '') + '</div>' : '') + '<div class="small">' + R.gold + '金</div>';
   R = null;
   stopTimers();
   save();
@@ -4162,7 +4161,7 @@ SCREENS.dungeon = () => {
     '<div class="scene" style="aspect-ratio:2/1;flex-shrink:0"><img class="bg" src="' + G.dungeon + '" alt="地下宮" style="object-fit:cover;object-position:bottom"></div>' +
     talk('自分で打った武器を3本まで持って潜るよ。<b>星片</b>が' + FRAG_NEED + '個たまると、伝説の武器が打てる。') +
     '<button style="height:52px;background:#ffd9cf" ' + on(() => go('legend')) + '>伝説の工房（星片 ' + S.star + '）</button>' +
-    (isOpen('relic') ? '<button style="height:52px;background:#cfe4dc" ' + on(() => go('relic')) + '>古鉄の工房（部品 ' + sumOf(S.dun.parts) + '）</button>' : '<button disabled>？？？</button>') +
+    (isOpen('relic') ? '<button style="height:52px;background:#cfe4dc" ' + on(() => go('relic')) + '>太古の工房（部品 ' + sumOf(S.dun.parts) + '）</button>' : '<button disabled>？？？</button>') +
     '' +
     '' +
     '<div class="small">持っていく武器（タップで確認）　<button class="small" ' + on(() => go('bag')) + '>変える</button></div>' + equipRow(true) +
@@ -4182,19 +4181,25 @@ SCREENS.dive = () => {
     '<button style="height:58px;background:var(--orange);font-size:18px" ' + on(dunFight) + '>この階に挑む</button>' +
     '<button style="height:52px" ' + on(() => dunEnd(1, '地上へ帰った')) + '>収穫を持って帰る</button>';
 };
+// a 太古 of the same shape is the core of a 神話 (it is used up)
+const legendCore = t => S.inv.filter(i => W[i.w].kind === 'relic' && W[i.w].t === t && !i.fav).sort((a, b) => power(a) - power(b))[0] || null;
 // putting fragments together
 function forgeLegend(id) {
   if (fragCount(id) < FRAG_NEED || S.gold < LEGEND_GOLD || S.inv.some(i => W[i.w].kind === 'legend' && W[i.w].t === W[id].t)) return;
+  const core = legendCore(W[id].t);
+  if (!core) return;
+  S.inv = S.inv.filter(i => i !== core);
+  S.equip = S.equip.filter(u => u !== core.u);
   S.star -= FRAG_NEED;
   S.gold -= LEGEND_GOLD;
-  const inst = { u: S.uid++, w: id, r: 6, fine: false, grown: false, wins: 0, bp: 0, night: false, fu: 0, tr: [], fx: rollFx(6), from: [], il: 0, ms: ['', '', '', '', ''], sk: rollUniq(), st: ['', '', ''], dw: 0, aw: 0 };
+  const inst = { u: S.uid++, w: id, r: 9, fine: false, grown: false, wins: 0, bp: 0, night: false, fu: 0, tr: [], fx: rollFx(6), from: [], il: 0, ms: ['', '', '', '', ''], sk: rollUniq(), st: ['', '', ''], dw: 0, aw: 0 };
   S.inv.push(inst);
   S.dex[id] = 1;
   S.crafted++;
   save();
   render();
   Sound.play('secret');
-  show('<div style="font-size:18px">伝説の武器がよみがえった！</div><div class="reveal" style="align-self:center">' + img(W[id].img, 156) + '</div><div style="font-size:18px">' + wname(inst) + '</div><div>' + badge(inst) + '　威力 ' + power(inst) + '</div>' + fxList(inst), [['装備する', () => { equip(inst.u); render(); }, 'on'], ['しまう', null]]);
+  show('<div style="font-size:18px">神話の武器が打ち上がった！</div><div class="reveal" style="align-self:center">' + img(W[id].img, 156) + '</div><div style="font-size:18px">' + wname(inst) + '</div><div>' + badge(inst) + '　威力 ' + power(inst) + '</div>' + fxList(inst), [['装備する', () => { equip(inst.u); render(); }, 'on'], ['しまう', null]]);
 }
 const skillLine = sk => '<b>固有：' + UNIQ[sk.id][0] + '</b><br>' + UNIQ[sk.id][1].replace('{v}', sk.v);
 function legendText(inst) {
@@ -4212,14 +4217,13 @@ function rerollSkill(u) {
   save();
   show('<div>今のスキル</div><div class="card small">' + skillLine(inst.sk) + '</div><div>新しいスキル</div><div class="card small" style="background:#fff2b8">' + skillLine(next) + '</div>', [['新しいスキルにする', () => { inst.sk = next; save(); render(); }, 'on'], ['元のままにする', () => render()]]);
 }
-SCREENS.legend = () => head('伝説の工房', 'dungeon', '金 ' + S.gold) + '<div class="small">星片' + FRAG_NEED + '個と' + LEGEND_GOLD + '金で打てる。固有スキルは打つたびに変わる。</div>' + Array.from({ length: 12 }, (_, t) => {
+SCREENS.legend = () => head('神話の工房', 'fuse', '金 ' + S.gold) + shrineTabs('legend') + '<div class="small">同じ武器種の<b>太古の武器</b>（消える）と、星片' + FRAG_NEED + '個・' + LEGEND_GOLD + '金で打てる。固有スキルは打つたびに変わる。</div>' + Array.from({ length: 12 }, (_, t) => {
   const id = 'L' + t;
   const own = S.inv.find(i => W[i.w].kind === 'legend' && W[i.w].t === t);
   const n = fragCount(id);
   if (own) return '<button class="card row" ' + on(() => detail(own.u)) + '>' + img(W[own.w].img, 56) + '<span class="grow small" style="text-align:left"><b>' + wname(own) + '</b><br>固有：' + UNIQ[own.sk.id][0] + '・威力' + power(own) + '<br>欠片 ' + n + '</span></button>';
-  const seen = n || S.dex[id] || fragPool(Math.max(1, S.dun.best)).includes(id);
-  if (!seen) return '<div class="card small">？？？</div>';
-  return '<div class="card row">' + img(W[id].img, 56, 56, 'filter:brightness(0);opacity:.6') + '<div class="grow small"><b>' + W[id].n + '</b><br>' + TNAME[t] + '・' + W[id].el + '属性<br>星片 ' + Math.min(n, FRAG_NEED) + ' / ' + FRAG_NEED + '</div><button ' + (n >= FRAG_NEED && S.gold >= LEGEND_GOLD ? 'class="on"' : 'disabled') + ' ' + on(() => forgeLegend(id)) + '>打つ</button></div>';
+  const core = legendCore(t);
+  return '<div class="card row">' + img(W[id].img, 56, 56, 'filter:brightness(0);opacity:.6') + '<div class="grow small"><b>' + W[id].n + '</b><br>' + TNAME[t] + '・' + W[id].el + '属性<br>星片 ' + Math.min(n, FRAG_NEED) + ' / ' + FRAG_NEED + '<br>芯：' + (core ? wname(core) : '<span style="color:#a8321f">' + TNAME[t] + 'の太古がない</span>') + '</div><button ' + (n >= FRAG_NEED && S.gold >= LEGEND_GOLD && core ? 'class="on"' : 'disabled') + ' ' + on(() => forgeLegend(id)) + '>打つ</button></div>';
 }).join('');
 // magic stones can be moved in and out as often as you like
 function setStone(u, hole, id) {
@@ -4235,7 +4239,7 @@ function setStone(u, hole, id) {
 }
 SCREENS.socket = () => {
   const inst = S.inv.find(i => i.u === arg.u);
-  if (!inst || !inst.st) return head('魔石の穴', 'dungeon');
+  if (!inst || !inst.st) return head('魔石の穴', 'fuse');
   const hole = arg.hole || 0;
   const list = Object.keys(S.dun.stones).sort();
   return head('魔石の穴', 'home') + '<div class="card row">' + img(W[inst.w].img, 56) + '<div class="grow small"><b>' + wname(inst) + '</b><br>威力 ' + power(inst) + '</div></div>' +
@@ -4271,7 +4275,7 @@ const relicGrade = inst => { const n = relicScore(inst); return n >= 12 ? 'S+' :
 const relics = () => S.inv.filter(i => W[i.w].kind === 'relic').sort((a, b) => relicScore(b) - relicScore(a) || power(b) - power(a));
 // the deeper you have been, the better the rolls
 function rollRestore() {
-  const q = Math.min(30, S.dun.best);
+  const q = Math.min(30, Math.max(S.dun.best, dreamState().best * 6));
   const kind = rnd(Object.keys(RB));
   let x = Math.random() * 100;
   const odds = [54 - q, 32, 11 + q * 0.7, 3 + q * 0.3];
@@ -4287,7 +4291,9 @@ function relicText(inst) {
     (inst.ex ? '<div class="card small" style="background:#ffe0d0;text-align:left"><b>' + EXTREME[inst.ex].n + '</b>　' + EXTREME[inst.ex].d + (inst.sk ? '<br>' + skillLine({ id: inst.sk.id, v: uniqVal(inst) }) : '') + '</div>' : '') +
     '<div class="small">評価 <b>' + relicGrade(inst) + '</b>（' + relicScore(inst) + '/15）' + (inst.fav ? '・お気に入り' : '') + '</div>' + slotList(inst.rs) + growText(inst);
 }
-// --- assembling ---
+// --- assembling: a 天外 of the same shape is the core (it is used up) ---
+const relicCore = t => S.inv.filter(i => W[i.w].kind === 'tengai' && W[i.w].t === t && !i.fav).sort((a, b) => power(a) - power(b))[0] || null;
+const relicCoreLine = t => { const c = relicCore(t); return '<div class="card small" style="background:' + (c ? '#e0f4ff' : '#f4e0e0') + '">芯にする天外：' + (c ? '<b>' + wname(c) + '</b>（組むと消える）' : '<b>' + TNAME[t] + 'の天外</b>がない（お気に入りは使わない）') + '</div>'; };
 let RC = { type: 0, parts: [] };
 const partLeft = k => (S.dun.parts[k] || 0) - RC.parts.filter(x => x === k).length;
 function assemble() {
@@ -4295,11 +4301,15 @@ function assemble() {
   if (keys.length !== 3 || !keys.every(k => keys.filter(x => x === k).length <= (S.dun.parts[k] || 0))) return;
   const tier = +keys[0].split('|')[0];
   if (!keys.every(k => +k.split('|')[0] === tier) || S.gold < RELIC_COST[tier]) return;
+  const core = relicCore(RC.type);
+  if (!core) return;
+  S.inv = S.inv.filter(i => i !== core);
+  S.equip = S.equip.filter(u => u !== core.u);
   const { e, same } = relicElement(keys);
   keys.forEach(k => { S.dun.parts[k]--; if (!S.dun.parts[k]) delete S.dun.parts[k]; });
   S.gold -= RELIC_COST[tier];
   const id = 'R' + RC.type + e;
-  const inst = { u: S.uid++, w: id, r: Math.min(6, tier + 3), tier, fine: false, grown: false, wins: 0, bp: 0, night: false, fu: 0, tr: [], fx: [], from: [], il: 0, ms: ['', '', '', '', ''], pb: keys.map(k => k.split('|')[2]), same, rs: ['', '', '', '', ''], ex: '', fav: false };
+  const inst = { u: S.uid++, w: id, r: 8, tier, by: core ? W[core.w].n.slice(0, 8) : undefined, fine: false, grown: false, wins: 0, bp: 0, night: false, fu: 0, tr: [], fx: [], from: [], il: 0, ms: ['', '', '', '', ''], pb: keys.map(k => k.split('|')[2]), same, rs: ['', '', '', '', ''], ex: '', fav: false };
   S.inv.push(inst);
   S.dex[id] = (S.dex[id] || 0) + 1;
   S.crafted++;
@@ -4311,21 +4321,21 @@ function assemble() {
 }
 SCREENS.relic = () => {
   const tab = arg.tab || 'make';
-  const tabs = '<div class="g2">' + [['make', '組み立てる'], ['own', '持っている古鉄（' + relics().length + '）']].map(([k, n]) => '<button class="' + (tab === k ? 'on' : '') + '" ' + on(() => { arg = { tab: k }; render(); }) + '>' + n + '</button>').join('') + '</div>';
-  const top = head('古鉄の工房', 'dungeon', '金 ' + S.gold) + tabs + '<div class="small">古鉄屑 ' + S.dun.scrap + '・深淵の雫 ' + S.dun.drop + '</div>';
+  const tabs = '<div class="g2">' + [['make', '組み立てる'], ['own', '持っている太古（' + relics().length + '）']].map(([k, n]) => '<button class="' + (tab === k ? 'on' : '') + '" ' + on(() => { arg = { tab: k }; render(); }) + '>' + n + '</button>').join('') + '</div>';
+  const top = head('太古の工房', 'fuse', '金 ' + S.gold) + shrineTabs('relic') + tabs + '<div class="small">太古の屑 ' + S.dun.scrap + '・深淵の雫 ' + S.dun.drop + '</div>';
   if (tab === 'own') {
     const list = relics();
     const junk = list.filter(i => !i.fav && !i.ex && !i.il && !S.equip.includes(i.u) && relicScore(i) < 8);
     return top + (list.length ? '<div class="g3">' + list.map(i => '<button class="tile ' + (S.equip.includes(i.u) ? 'on' : '') + '" ' + on(() => go('reforge', { u: i.u })) + '>' + img(W[i.w].img, 48) + '<span>' + (i.fav ? '♥' : '') + (S.equip.includes(i.u) ? '◆' : '') + wname(i) + '</span><span><b>' + relicGrade(i) + '</b>・威力' + power(i) + '</span></button>').join('') + '</div>' : '<div class="card small">まだ1本も組み立てていない。</div>') +
-      (junk.length ? '<button class="small" ' + on(() => show('<div>評価B以下の古鉄武器 ' + junk.length + '本をまとめて分解しますか？<br><span class="small">装備中・お気に入り・激化した物・育てた物は残します</span></div>', [['やめる', null, 'on'], ['分解する', () => dismantleRelics(junk.map(i => i.u))]])) + '>評価B以下をまとめて分解（' + junk.length + '本）</button>' : '');
+      (junk.length ? '<button class="small" ' + on(() => show('<div>評価B以下の太古武器 ' + junk.length + '本をまとめて分解しますか？<br><span class="small">装備中・お気に入り・激化した物・育てた物は残します</span></div>', [['やめる', null, 'on'], ['分解する', () => dismantleRelics(junk.map(i => i.u))]])) + '>評価B以下をまとめて分解（' + junk.length + '本）</button>' : '');
   }
   const tier = RC.parts.length ? +RC.parts[0].split('|')[0] : 0;
   const { e, same } = relicElement(RC.parts);
   const keys = Object.keys(S.dun.parts).sort().reverse();
   return top + '<div class="g6">' + TNAME.map((n, t) => '<button class="tile ' + (t === RC.type ? 'on' : '') + '" style="border-width:2px;font-size:10px" ' + on(() => { RC.type = t; render(); }) + '>' + img(W['R' + t].img, 32) + n + '</button>').join('') + '</div>' +
-    '<div class="blue"><div style="display:flex;justify-content:center">' + img(W['R' + RC.type + e].img, 88) + '</div><div class="g3" style="margin-top:6px">' + [0, 1, 2].map(k => '<button class="slot" style="min-height:62px" ' + on(() => { RC.parts.splice(k, 1); render(); }) + '>' + (RC.parts[k] ? '<span>' + partName(RC.parts[k]) + '</span>' : '<span style="font-size:20px">＋</span>') + '</button>').join('') + '</div>' +
+    relicCoreLine(RC.type) + '<div class="blue"><div style="display:flex;justify-content:center">' + img(W['R' + RC.type + e].img, 88) + '</div><div class="g3" style="margin-top:6px">' + [0, 1, 2].map(k => '<button class="slot" style="min-height:62px" ' + on(() => { RC.parts.splice(k, 1); render(); }) + '>' + (RC.parts[k] ? '<span>' + partName(RC.parts[k]) + '</span>' : '<span style="font-size:20px">＋</span>') + '</button>').join('') + '</div>' +
     '<div class="card small" style="margin-top:6px">' + (RC.parts.length === 3 ? W['R' + RC.type + e].n + '　属性：' + elName(e) + (same ? '（三重）' : '') : '同じ式の部品を3つ。2つ以上そろった属性が武器の属性になる') + '</div></div>' +
-    '<button style="height:54px;background:var(--orange);font-size:18px" ' + (RC.parts.length === 3 && S.gold >= RELIC_COST[tier] ? '' : 'disabled') + ' ' + on(assemble) + '>組み上げる' + (tier ? '（' + RELIC_COST[tier] + '金）' : '') + '</button>' +
+    '<button style="height:54px;background:var(--orange);font-size:18px" ' + (RC.parts.length === 3 && S.gold >= RELIC_COST[tier] && relicCore(RC.type) ? '' : 'disabled') + ' ' + on(assemble) + '>組み上げる' + (tier ? '（' + RELIC_COST[tier] + '金）' : '') + '</button>' +
     '<div class="small">持っている部品（タップで入れる）</div>' + (keys.length ? '<div class="g3">' + keys.map(k => '<button class="tile" ' + (partLeft(k) > 0 && RC.parts.length < 3 && (!tier || +k.split('|')[0] === tier) ? '' : 'disabled') + ' ' + on(() => { RC.parts.push(k); render(); }) + '><span>' + partName(k) + '</span><span>×' + partLeft(k) + '</span></button>').join('') + '</div>' : '<div class="card small">部品がない。地下宮で拾えるよ。</div>');
 };
 // --- restoring, locking and pushing to the extreme ---
@@ -4383,20 +4393,20 @@ function dismantleRelics(us) {
   S.dun.scrap += got;
   save();
   go('relic', { tab: 'own' });
-  tip(gone.length + '本を分解して、古鉄屑+' + got);
+  tip(gone.length + '本を分解して、太古の屑+' + got);
 }
 SCREENS.reforge = () => {
   const i = relicOf(arg.u);
-  if (!i) return head('古鉄の鍛え直し', 'dungeon');
+  if (!i) return head('太古の鍛え直し', 'fuse');
   if (RF.u !== i.u) RF = { u: i.u, locks: [] };
   const full = !i.rs.includes('');
   const lockRow = full ? '<div class="small">残したい復元を固定（2つまで）</div>' + i.rs.map((c, k) => '<button class="small ' + (RF.locks.includes(k) ? 'on' : '') + '" ' + on(() => { RF.locks = RF.locks.includes(k) ? RF.locks.filter(x => x !== k) : RF.locks.concat(k).slice(-2); render(); }) + '>' + (RF.locks.includes(k) ? '固定中　' : '') + rbText(c) + '</button>').join('') : '';
   const eq = S.equip.includes(i.u);
-  return head('古鉄の鍛え直し', 'dungeon', '屑 ' + S.dun.scrap) +
+  return head('太古の鍛え直し', 'fuse', '屑 ' + S.dun.scrap) +
     '<div class="card row">' + img(W[i.w].img, 64) + '<div class="grow small"><b>' + wname(i) + '</b>　' + badge(i) + '<br>' + TNAME[W[i.w].t] + '・' + elName(W[i.w].el) + '　威力 ' + power(i) + '</div></div>' + relicText(i) +
-    (full ? lockRow + '<button style="height:54px;background:var(--orange)" ' + (S.dun.scrap >= rerollCost(i, RF.locks.length) ? '' : 'disabled') + ' ' + on(() => rerollAll(i.u)) + '>打ち直す（古鉄屑' + rerollCost(i, RF.locks.length) + '）</button>'
-      : '<button style="height:54px;background:var(--orange)" ' + (S.dun.scrap >= restoreCost(i) ? '' : 'disabled') + ' ' + on(() => restoreOne(i.u)) + '>復元する（古鉄屑' + restoreCost(i) + '）</button>') +
-    (S.dun.best >= 20 ? '<div class="small">激化（古鉄屑' + EXTREME_SCRAP + '・深淵の雫1。復元5枠を埋めた後。何度でもやり直せる）</div>' + Object.entries(EXTREME).map(([k, v]) => '<button class="small" ' + (full && S.dun.drop > 0 && S.dun.scrap >= EXTREME_SCRAP ? '' : 'disabled') + ' ' + on(() => show('<div><b>' + v.n + '</b><br>' + v.d + '<br><span class="small">固有スキルがランダムで付きます' + (i.sk ? '（今のスキルは消えます）' : '') + '</span></div>', [['激化する', () => goExtreme(i.u, k), 'on'], ['やめる', null]])) + '>' + v.n + '：' + v.d + '</button>').join('') : '<div class="card small">？？？</div>') +
+    (full ? lockRow + '<button style="height:54px;background:var(--orange)" ' + (S.dun.scrap >= rerollCost(i, RF.locks.length) ? '' : 'disabled') + ' ' + on(() => rerollAll(i.u)) + '>打ち直す（太古の屑' + rerollCost(i, RF.locks.length) + '）</button>'
+      : '<button style="height:54px;background:var(--orange)" ' + (S.dun.scrap >= restoreCost(i) ? '' : 'disabled') + ' ' + on(() => restoreOne(i.u)) + '>復元する（太古の屑' + restoreCost(i) + '）</button>') +
+    (Math.max(S.dun.best, dreamState().best * 6) >= 18 ? '<div class="small">激化（太古の屑' + EXTREME_SCRAP + '・深淵の雫1。復元5枠を埋めた後。何度でもやり直せる）</div>' + Object.entries(EXTREME).map(([k, v]) => '<button class="small" ' + (full && S.dun.drop > 0 && S.dun.scrap >= EXTREME_SCRAP ? '' : 'disabled') + ' ' + on(() => show('<div><b>' + v.n + '</b><br>' + v.d + '<br><span class="small">固有スキルがランダムで付きます' + (i.sk ? '（今のスキルは消えます）' : '') + '</span></div>', [['激化する', () => goExtreme(i.u, k), 'on'], ['やめる', null]])) + '>' + v.n + '：' + v.d + '</button>').join('') : '<div class="card small">？？？</div>') +
     (S.dun.seals > 0 ? '<button style="height:50px;background:#ffe3a8" ' + on(() => askSeal(i.u)) + '>番人の印で打つ（残り' + S.dun.seals + '）</button>' : '') +
     '<div class="g3">' + '<button class="small" ' + (eq ? 'disabled' : '') + ' ' + on(() => { equip(i.u); render(); }) + '>' + (eq ? '装備中' : '装備する') + '</button><button class="small ' + (i.fav ? 'on' : '') + '" ' + on(() => { i.fav = !i.fav; save(); render(); }) + '>♥ お気に入り</button><button class="small" ' + (eq || i.fav ? 'disabled' : '') + ' ' + on(() => show('<div>' + wname(i) + 'を分解しますか？</div>', [['やめる', null, 'on'], ['分解する', () => dismantleRelics([i.u])]])) + '>分解</button></div>' +
     '<button class="small" ' + on(() => go('relic', { tab: 'own' })) + '>一覧へ</button>';
@@ -4473,11 +4483,11 @@ function rerollMark(u, slot) {
 }
 SCREENS.inner = () => {
   const list = deepList();
-  return head('器の中に潜る', 'dungeon', '屑 ' + S.dun.scrap) + talk('伝説や古鉄の武器には、記憶の迷宮があるよ。<b>1層勝つごとに、その武器が育つ</b>んだ。') +
+  return head('器の中に潜る', 'dungeon', '屑 ' + S.dun.scrap) + talk('伝説や太古の武器には、記憶の迷宮があるよ。<b>1層勝つごとに、その武器が育つ</b>んだ。') +
     (list.length ? list.map(i => '<div class="card"><div class="row">' + img(W[i.w].img, 52) + '<div class="grow small"><b>' + wname(i) + '</b><br>威力 ' + power(i) + '・深さ ' + (i.il || 0) + ' / ' + IL_MAX + '</div></div>' + growText(i) +
       '<button style="height:50px;width:100%;background:var(--orange)" ' + ((i.il || 0) < IL_MAX ? '' : 'disabled') + ' ' + on(() => startInner(i.u)) + '>' + ((i.il || 0) < IL_MAX ? ((i.il || 0) + 1) + '層から潜る' : '育てきった') + '</button>' +
       (i.ms || []).map((m, k) => m ? '<button class="small" ' + (S.dun.scrap >= SEAL_SCRAP ? '' : 'disabled') + ' ' + on(() => rerollMark(i.u, k)) + '>刻印' + (k + 1) + '「' + rbText(m) + '」を打ち直す（屑' + SEAL_SCRAP + '）</button>' : '').join('') + '</div>').join('')
-      : '<div class="card small">伝説か古鉄の武器を装備すると潜れる。</div>') +
+      : '<div class="card small">伝説か太古の武器を装備すると潜れる。</div>') +
     '<button class="small" ' + on(() => go('bag')) + '>装備を変える</button>';
 };
 SCREENS.inwork = () => {
@@ -4530,7 +4540,7 @@ function weekBattleEnd(done) {
     S.dun.kills++;
     S.dun.drop++;
     S.dun.scrap += 60;
-    got = '<div class="card small" style="background:#fff2b8"><b>番人の印 +1</b>・深淵の雫+1・古鉄屑+60<br>印は古鉄の鍛え直しで使うと、★★以上の復元が確定する。</div>';
+    got = '<div class="card small" style="background:#fff2b8"><b>番人の印 +1</b>・深淵の雫+1・太古の屑+60<br>印は太古の鍛え直しで使うと、★★以上の復元が確定する。</div>';
   }
   const secs = Math.ceil(done.time);
   weekEnd('番人を倒した！（' + secs + '秒）' + got);
@@ -4893,13 +4903,13 @@ const UNL = {
   trait: ['素材の気質', '野で拾う素材に、ときどき<b>気質</b>がつくようになったよ。鍛冶の画面で気質つきの素材（紫の札）を選ぶと、出来上がりが変わるんだ。'],
   stall: ['工房の売り台', '工房の左下の<b>売り台</b>に、使わない武器を並べられるよ。時間がたつとお客さんが買っていくんだ。'],
   town: ['町の復興（町はずれ）', '町はずれの空き地に、<b>水車小屋</b>と<b>訓練場</b>を建てられるよ。素材とお金と、武器を1本納めてね。'],
-  relic: ['古鉄の工房', '地下宮で<b>古鉄の部品</b>と<b>古鉄屑</b>が拾えるようになったよ。部品3つで武器を組んで、屑でランダムな力を復元するんだ。地下宮の入口の「古鉄の工房」へ。'],
-  inner: ['器の中に潜る', '伝説や古鉄の武器の中に、記憶の迷宮が開いた。装備して潜ると、<b>1層勝つごとにその武器が育つ</b>よ。地下宮の入口からどうぞ。'],
-  weekly: ['週替わりの番人', '毎週月曜に入れ替わる、<b>特別な条件</b>を持った番人が現れた。倒すと「番人の印」がもらえて、古鉄の復元を★★以上にできるよ。'],
-  armor: ['防具の台', '<b>鎧</b>と<b>指輪</b>が仕立てられるようになったよ。工房の鍛冶の画面のいちばん下、「防具の台」からどうぞ。持ち物の画面からも行けるよ。'],
-  evo: ['武器の進化', '<b>秘伝</b>の武器と、化けた<b>珍品</b>は、使い込むと進化できるよ。条件は継承の祠の「進化」タブ（鍛冶の画面からも行ける）で見られる。勝ち数と、地域の主の素材とお金が必要だよ。'],
-  tengai: ['天の炉（天外）', '物語を超えた段階<b>天外</b>の武器が打てるようになったよ。工房の鍛冶の画面の下「天の炉」へ。進化した秘伝の武器と、秘密の組み合わせ、<b>星片</b>（地下宮や夢の回廊で手に入る）が必要だよ。'],
-  dungeon: ['忘れじの地下宮（やり込み）', '町はずれの奥に、地下への階段が現れた。自分で打った武器を持って潜り、<b>伝説の欠片</b>を集めよう。欠片がそろうと伝説の武器が打てるよ。'],
+  relic: ['太古の工房', '天外の武器を手にしたね。継承の祠の<b>「太古」</b>タブで、天外1本と<b>太古の部品</b>3つから太古の武器を組めるよ。部品と屑は夢の回廊で手に入る。'],
+  inner: ['器の中に潜る', '伝説や太古の武器の中に、記憶の迷宮が開いた。装備して潜ると、<b>1層勝つごとにその武器が育つ</b>よ。地下宮の入口からどうぞ。'],
+  weekly: ['週替わりの番人', '毎週月曜に入れ替わる、<b>特別な条件</b>を持った番人が現れた。倒すと「番人の印」がもらえて、太古の復元を★★以上にできるよ。'],
+  armor: ['防具の台', '<b>鎧</b>と<b>指輪</b>が仕立てられるようになったよ。工房の工房の奥（鍛冶の画面の下）の「防具の台」からどうぞ。持ち物の画面からも行けるよ。'],
+  evo: ['武器の進化', '<b>秘伝</b>の武器と、化けた<b>珍品</b>は、使い込むと進化できるよ。条件は継承の祠の「進化」タブ（工房の奥からも行ける）で見られる。勝ち数と、地域の主の素材とお金が必要だよ。'],
+  tengai: ['天の炉（天外）', '物語を超えた段階<b>天外</b>の武器が打てるようになったよ。工房の工房の奥の「天の炉」へ。進化した秘伝の武器と、秘密の組み合わせ、<b>星片</b>（地下宮や夢の回廊で手に入る）が必要だよ。'],
+  dungeon: ['やり込み：太古と神話', '天外より上のレア度<b>太古</b>と<b>神話</b>が打てるようになったよ。<br>夢の回廊で<b>星片</b>・<b>太古の部品</b>・<b>太古の屑</b>を集めて、継承の祠の「太古」「神話」タブへ。<br>天外→太古→神話と、一段ずつ昇華していくんだ。'],
   spirit: ['火の精霊の手伝い', 'これからは、ぼくも素材を拾ってくるよ！ 親方が素材を拾ったり武器を打ったりすると、ぼくも育つんだ。育ち具合はカバンの「道具」で見てね。'],
   fuse: ['継承の祠（町はずれ）', '町の道の左下から町はずれへ。2本の武器をひとつにして、威力を上げながら効果を引き継げるよ。「移動」からも行ける。'],
   weather: ['天気', '昼と夜が変わるたびに、晴れ・雨・霧に変わるようになったよ。天気で採れ方が違うんだ。']
@@ -4929,8 +4939,8 @@ const GOALS = [
 ];
 // the underground palace is only for those who have finished everything, even in older saves
 // features taken out in the 鍛冶が主役 tidy-up (2026-12-02): they never open again
-const GONE = new Set(['heir', 'dye', 'sharp', 'soul', 'cook', 'shield', 'order', 'trade', 'weekly', 'inner']);
-function isOpen(k) { if (GONE.has(k)) return false; return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart', 'qual', 'ougi', 'duo', 'cut1', 'wtheme'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
+const GONE = new Set(['heir', 'dye', 'sharp', 'soul', 'cook', 'shield', 'order', 'trade', 'weekly', 'inner', 'redo', 'pray', 'dummy']);
+function isOpen(k) { if (GONE.has(k)) return false; return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart', 'qual', 'ougi', 'duo', 'cut1', 'wtheme', 'entrust', 'shelf', 'rest'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
 // ids stay with their goals when new ones are put between them
 let n_ = 0;
 GOALS.forEach(g => { if (!g.id) g.id = 'g' + (++n_); });
@@ -4992,7 +5002,7 @@ function goalBar() {
   if (!el) return;
   const g = GOALS[S.goal];
   let html;
-  if (!g) html = isOpen('dungeon') ? '<b>やり込み</b> 地下宮の最深 ' + S.dun.best + '階・伝説 ' + legendOwned() + '/12' : '<b>目標</b> すべて達成！';
+  if (!g) html = isOpen('dungeon') ? '<b>やり込み</b> 神話の武器 ' + legendOwned() + '/12' : '<b>目標</b> すべて達成！';
   else { const [n, m] = g.c(); html = '<b>目標' + (S.goal + 1) + '</b> ' + g.t + (m > 1 ? '（' + n + '/' + m + '）' : '') + (g.un && !isOpen(g.un) ? '<span class="gift">解放：？？？</span>' : ''); }
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -5014,7 +5024,7 @@ function checkEndgame() {
 setInterval(checkEndgame, 900);
 // old iron turns up after the first guardian underground
 function checkRelic() {
-  if (!S.unl.dungeon || S.unl.relic || S.dun.best < 5 || R || screen === 'battle' || modal.classList.contains('show')) return;
+  if (!S.unl.dungeon || S.unl.relic || !S.inv.some(i => W[i.w].kind === 'tengai') || R || screen === 'battle' || modal.classList.contains('show')) return;
   S.unl.relic = 1;
   save();
   Sound.play('secret');
@@ -5237,7 +5247,7 @@ SCREENS.trade = () => {
 const PRAY_COST = 2;
 OPENERS.push({ key: 'pray', ready: () => !!S.road[1] && isOpen('night') && !!S.unl.weather });
 UNL.pray = ['天気の祈り', 'ベッドか地図から、<b>結晶' + PRAY_COST + '個</b>で天気と昼夜を選べるようになったよ。天気や時間でしか採れない素材を狙うときに使ってね。'];
-const prayRow = () => !isOpen('pray') ? '<button disabled>？？？</button>' : '<button style="height:46px;width:100%;background:#cfe0ff;flex-shrink:0" ' + on(() => go('pray', { from: screen })) + '>天気の祈り</button>';
+const prayRow = () => GONE.has('pray') ? '' : !isOpen('pray') ? '<button disabled>？？？</button>' : '<button style="height:46px;width:100%;background:#cfe0ff;flex-shrink:0" ' + on(() => go('pray', { from: screen })) + '>天気の祈り</button>';
 function doPray(sky, night) {
   if (S.crystal < PRAY_COST || (sky === S.weather && night === isNight())) return;
   S.crystal -= PRAY_COST;
@@ -5328,8 +5338,8 @@ const heatNote = h => h && (h.f || h.q) ? '<div class="small">使った：' + [h
 const DUN_BANDS = 5;
 const dunBand = floor => Math.min(DUN_BANDS - 1, Math.floor((floor - 1) / 10));
 const DUN_BAND_NAME = b => b < DUN_BANDS - 1 ? '地下' + (b * 10 + 1) + '〜' + (b * 10 + 10) + '階' : '地下' + (b * 10 + 1) + '階より下';
-OPENERS.push({ key: 'dunmat', ready: () => isOpen('dungeon') && S.dun.best >= 1 });
-UNL.dunmat = ['地下宮の素材', '地下宮の魔物は、<b>ここでしか手に入らない素材</b>を落とすよ。<b>10階ごと</b>に出る素材が変わって、深いほど珍しい物になる。持ち帰れるのは欠片と同じで、力尽きると半分だよ。'];
+OPENERS.push({ key: 'dunmat', ready: () => isOpen('dungeon') && isOpen('dream') });
+UNL.dunmat = ['地下宮の素材', '封じられた地下宮の魔物の素材が、<b>夢の回廊</b>の深いところで手に入るようになったよ。深い夢ほど上の素材が出る。'];
 // most picks come from the band one stands in, the rest from shallower bands
 function rollDunMat(floor) {
   const top = dunBand(floor);
@@ -5873,9 +5883,9 @@ const MEMS = [
 const MEM_MAT = a => a === 0 ? '巨兵の苔核' : a === 1 ? '湖主の鱗' : a === 2 ? '女王の雷核' : DATA.REG[a - 3].boss_mat;
 const MEM_ATK = 0;
 const MEM_HP = 0.04;
-UNL.memory = ['欠片の記憶', '取り戻した欠片を炉で温めると、火の精霊が<b>昔の記憶</b>を思い出すようになったよ。鍛冶の画面のいちばん下、「欠片の記憶」から。<br>思い出すたびに、親方の<b>体力+4%</b>と<b>体力+2%</b>（ずっと続く）。'];
+UNL.memory = ['欠片の記憶', '取り戻した欠片を炉で温めると、火の精霊が<b>昔の記憶</b>を思い出すようになったよ。工房の奥の「欠片の記憶」から。<br>思い出すたびに、親方の<b>体力+4%</b>と<b>体力+2%</b>（ずっと続く）。'];
 OPENERS.push({ key: 'memory', ready: () => S.bosses[1] > 0 });
-MANUAL.push(['欠片の記憶', '鍛冶の画面のいちばん下から。主を倒した土地の記憶を、その主の落とし物1個・結晶・金で炉に温めて思い出す。ひとつごとに体力+4%。全部で12の記憶がある。', 'memory']);
+MANUAL.push(['欠片の記憶', '工房の奥から。主を倒した土地の記憶を、その主の落とし物1個・結晶・金で炉に温めて思い出す。ひとつごとに体力+4%。全部で12の記憶がある。', 'memory']);
 const memDone = () => (S.mem && typeof S.mem === 'object' ? Object.keys(S.mem).filter(k => S.mem[k] && MEMS.some(m => String(m[0]) === k)).length : 0);
 const memAtk = () => 1 + memDone() * MEM_ATK;
 const memHp = () => 1 + memDone() * MEM_HP;
@@ -6126,8 +6136,9 @@ function dreamWake(lost) {
   S.star += Math.ceil(d.got / 8);
   const got = d.got;
   const cards = Object.entries(d.cards).map(([n, x]) => n + (x > 1 ? '×' + x : '')).join('・');
+  const deep = window.C4_READY && !lost ? dreamDeepLoot(d, equipped()[0]) : '';
   dreamRestore();
-  endRun(lost ? 0.5 : 1, (lost ? '夢の中で倒れた…（素材は半分）' : '目が覚めた') + '<br><span class="small">星片 +' + Math.ceil(got / 8) + '（所持 ' + S.star + '）' + (cards ? '<br>選んだカード：' + cards : '') + '</span>');
+  endRun(lost ? 0.5 : 1, (lost ? '夢の中で倒れた…（素材は半分）' : '目が覚めた') + '<br><span class="small">星片 +' + Math.ceil(got / 8) + '（所持 ' + S.star + '）' + (cards ? '<br>選んだカード：' + cards : '') + '</span>' + deep);
 }
 // what the shards buy
 const DREAM_SHOP = [
@@ -6208,6 +6219,7 @@ function dummyStart() {
 const dummySpec = () => ({ n: '試し斬りの木人', img: 'dummy', el: '', hp: 1e8, atk: 0, def: 0, int: 1e6 });
 function dummyEnd() {
   if (!Q || !R || !R.dummy) return;
+  if (R.wt && window.C4_READY) { wtCutEnd(); return; }
   const e = Q.boss;
   const dmg = e ? Math.round(e.max - e.hp) : 0;
   const per = Math.round(dmg / DUMMY_T);
@@ -6837,7 +6849,7 @@ function rarMap() {
   if (RAR) return RAR;
   RAR = {};
   DATA.M.forEach(m => { RAR[m.img] = { r: m.r, sp: !!(m.src || m.ra !== undefined || m.sky || m.dun !== undefined) }; });
-  Object.values(W).forEach(w => { RAR[w.img] = { r: w.kind === 'junk' ? 1 : w.kind === 'tengai' ? 7 : w.r, sp: ['secret', 'relic'].includes(w.kind), lg: ['legend', 'tengai', 'story'].includes(w.kind) }; });
+  Object.values(W).forEach(w => { RAR[w.img] = { r: w.kind === 'junk' ? 1 : w.kind === 'tengai' ? 7 : w.kind === 'relic' ? 8 : w.kind === 'legend' ? 9 : w.r, sp: ['secret', 'relic'].includes(w.kind), lg: ['legend', 'tengai', 'story'].includes(w.kind) }; });
   Object.values(ARM).forEach(a => { RAR[a.img] = { r: a.r }; });
   const IR = { heal: 1, heal2: 3 };
   Object.entries(ITEMS).forEach(([k, v]) => { if (ART.icon[v.icon]) RAR[ART.icon[v.icon]] = { r: IR[k] || (v.open ? 4 : 2) }; });
@@ -6854,7 +6866,7 @@ function rarDecorate(root) {
     const im = t.querySelector('img');
     const x = im && map[im.getAttribute('src')];
     if (!x) return;
-    t.classList.add('rr' + Math.max(1, Math.min(7, x.r || 1)));
+    t.classList.add('rr' + Math.max(1, Math.min(9, x.r || 1)));
     if (x.lg) t.classList.add('rlg');
     else if (x.sp) t.classList.add('rsp');
   });
@@ -6863,7 +6875,7 @@ function rarDecorate(root) {
     const im = c.querySelector(':scope > img, :scope > div > img');
     const x = im && map[im.getAttribute('src')];
     if (!x || c.querySelector('.tile, .eqc')) return;
-    c.classList.add('rc' + Math.max(1, Math.min(7, x.r || 1)));
+    c.classList.add('rc' + Math.max(1, Math.min(9, x.r || 1)));
   });
 }
 // ---------- leave it to the smith: fill the slots for a weapon not yet made, of the chosen type ----------
@@ -7182,10 +7194,10 @@ function recommendGear() {
 
 // ===== the map of features =====
 const WHERE = {
-  wtheme: '鍛冶の画面の下', bench: '鍛冶の画面の下', mart: 'よろず屋', qual: '冒険・採集係（鍛冶の画面で使う）', ougi: '叩いて打つの4段目', duo: '鍛冶の画面（相方の切り替え）',
-  armor: '工房の防具の台', fuel: '鍛冶の燃料の枠', quench: '鍛冶の焼き入れの枠', evo: '継承の祠の「進化」タブ', tengai: '鍛冶の画面の天の炉', dungeon: '町の地下宮', tales: '依頼カウンター', memory: '鍛冶の画面の下', rival: '依頼カウンター',
-  dream: '地図の下', core: '叩いて打つ', dummy: '鍛冶の画面の下', cook: '調合小屋', ring: '防具の台の「紋」', dye: '組み替えの台（鍛冶の画面の下）', shield: '防具の台の「盾・指輪」', soul: '継承の祠の「宿り」タブ', set: '防具の台', morph: '組み替えの台', heir: '継承の祠の「襲名」タブ',
-  auto: '鍛冶の画面', search: '素材の一覧と鍛冶の素材袋', box: '武器の詳しい画面・装備の倉庫タブ', redo: '打ち上がった直後', sharp: '組み替えの台の「研ぐ」', mei: '組み替えの台の「銘」', reso: '鍛冶の画面の下の相性の手帳', horde: '冒険中', wxf: '冒険中', appr: '鍛冶の画面の下の弟子の部屋', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
+  wtheme: '工房の奥', bench: '工房の奥', entrust: '冒険の地図（まだ倒していない強敵・主）', shelf: '工房の奥', rest: '工房の奥', mart: 'よろず屋', qual: '冒険・採集係（鍛冶の画面で使う）', ougi: '叩いて打つの4段目', duo: '鍛冶の画面（相方の切り替え）',
+  armor: '工房の防具の台', fuel: '鍛冶の燃料の枠', quench: '鍛冶の焼き入れの枠', evo: '継承の祠の「進化」タブ', tengai: '工房の奥の天の炉', dungeon: '町の地下宮', tales: '依頼カウンター', memory: '工房の奥', rival: '依頼カウンター',
+  dream: '地図の下', core: '叩いて打つ', dummy: '工房の奥', cook: '調合小屋', ring: '防具の台の「紋」', dye: '組み替えの台（鍛冶の画面の下）', shield: '防具の台の「盾・指輪」', soul: '継承の祠の「宿り」タブ', set: '防具の台', morph: '組み替えの台', heir: '継承の祠の「襲名」タブ',
+  auto: '鍛冶の画面', search: '素材の一覧と鍛冶の素材袋', box: '武器の詳しい画面・装備の倉庫タブ', redo: '打ち上がった直後', sharp: '組み替えの台の「研ぐ」', mei: '組み替えの台の「銘」', reso: '工房の奥の相性の手帳', horde: '冒険中', wxf: '冒険中', appr: '工房の奥の弟子の部屋', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
 };
 SCREENS.features = () => {
   const keys = [...new Set(OPENERS.map(o => o.key))].filter(k => UNL[k] && !k.startsWith('it_') && !['part2', 'part2end', 'cut1'].includes(k));
@@ -7367,7 +7379,7 @@ const RESO = {
   clash: ['相反', '刃と装飾が反対の属性（火と水・風と地・光と闇）', '付与効果がひとつ増え、威力+8'],
   star: ['星の巡り', '刃・柄・装飾のランクがすべて同じで大業物以上', '威力+6'],
 };
-UNL.reso = ['素材の相性', '素材の組み合わせによって、まれに<b>相性</b>が働くことがあるみたい。<br>見つけた相性は鍛冶の画面の下「相性の手帳」に残る。最初はどんな組み合わせかは秘密。'];
+UNL.reso = ['素材の相性', '素材の組み合わせによって、まれに<b>相性</b>が働くことがあるみたい。<br>見つけた相性は工房の奥の「相性の手帳」に残る。最初はどんな組み合わせかは秘密。'];
 OPENERS.push({ key: 'reso', ready: () => S.bosses[5] > 0 });
 function resoOf(ids) {
   const ms = ids.slice(0, 3).map(id => id && M[id]);
@@ -7463,13 +7475,13 @@ function hordeClear() {
 const APPR_NAMES = ['トモ', 'ユウ', 'ハル', 'リン', 'ソウ', 'ミオ', 'カイ', 'ナギ', 'レン', 'アオ', 'ヒビキ', 'コハク'];
 const APPR_MAX = 3;
 const APPR_MS = 6 * 60 * 1000;
-UNL.appr = ['弟子', '工房に<b>弟子入り志願</b>が来るようになったよ。鍛冶の画面の下「弟子の部屋」から。<br>弟子は留守中に<b>おまかせの条件で武器を打つ</b>か、<b>依頼をこなす</b>。育つと速く上手になり、とても成績の良い弟子は町に<b>自分の店</b>を出す（売り上げの一部が入る）。それ以外は工房の<b>職人</b>として残ってくれる。'];
+UNL.appr = ['弟子', '工房に<b>弟子入り志願</b>が来るようになったよ。工房の奥の「弟子の部屋」から。<br>弟子は留守中に<b>おまかせの条件で武器を打つ</b>か、<b>依頼をこなす</b>。育つと速く上手になり、とても成績の良い弟子は町に<b>自分の店</b>を出す（売り上げの一部が入る）。それ以外は工房の<b>職人</b>として残ってくれる。'];
 OPENERS.push({ key: 'appr', ready: () => S.bosses[4] > 0 });
 let APPR_OK = null;
 function appr() {
   if (APPR_OK && APPR_OK === S.appr) return S.appr;
   const a = S.appr && typeof S.appr === 'object' ? S.appr : {};
-  const list = (Array.isArray(a.list) ? a.list : []).filter(x => x && x.n).slice(0, APPR_MAX).map(x => ({ n: esc(x.n).slice(0, 8), lv: Math.max(0, Math.min(10, Math.floor(+x.lv || 0))), xp: Math.max(0, Math.floor(+x.xp || 0)), gift: Math.max(0, Math.min(1, +x.gift || 0)), mode: x.mode === 'order' ? 'order' : 'forge', type: Math.max(0, Math.min(11, Math.floor(+x.type || 0))), staff: !!x.staff, at: +x.at || 0, log: Array.isArray(x.log) ? x.log.slice(-5).map(s => esc(s).slice(0, 60)) : [] }));
+  const list = (Array.isArray(a.list) ? a.list : []).filter(x => x && x.n).slice(0, APPR_MAX).map(x => ({ n: esc(x.n).slice(0, 8), lv: Math.max(0, Math.min(10, Math.floor(+x.lv || 0))), xp: Math.max(0, Math.floor(+x.xp || 0)), gift: Math.max(0, Math.min(1, +x.gift || 0)), mode: ['order', 'gather'].includes(x.mode) ? x.mode : 'forge', type: Math.max(0, Math.min(11, Math.floor(+x.type || 0))), staff: !!x.staff, at: +x.at || 0, log: Array.isArray(x.log) ? x.log.slice(-5).map(s => esc(s).slice(0, 60)) : [] }));
   const shops = (Array.isArray(a.shops) ? a.shops : []).filter(x => x && x.n).slice(0, 12).map(x => ({ n: esc(x.n).slice(0, 8), rate: Math.max(0, +x.rate || 0), last: +x.last || Date.now() }));
   S.appr = { list, shops, seen: Math.max(0, Math.floor(+a.seen || 0)) };
   APPR_OK = S.appr;
@@ -7491,6 +7503,7 @@ function hireAppr() {
 }
 // a finished piece of work
 function apprWork(x) {
+  if (x.mode === 'gather' && window.C4_READY) return apprGather(x);
   const f = x.mode === 'order' ? null : { ...afState() };
   let note = '';
   if (x.mode === 'order') {
@@ -7544,11 +7557,11 @@ function apprTick(report) {
   const now = Date.now();
   A.list.slice().forEach(x => {
     let guard = 0;
-    while (x.at <= now && guard < 6) {
+    while (x.at <= now && guard < 40) {
       guard++;
       const line = apprWork(x);
       if (line) { lines.push(line); x.log.push(line); x.log = x.log.slice(-5); }
-      x.at = Math.max(x.at, now - apprSpeed(x) * 5) + apprSpeed(x);
+      x.at = Math.max(x.at, now - 12 * 3600000) + apprSpeed(x);
       if (!x.staff && x.lv < 10 && x.xp >= 3 * (x.lv + 1)) { x.xp = 0; x.lv++; lines.push(x.n + 'の腕が上がった（Lv' + x.lv + '）'); }
       if (!x.staff && x.lv >= 10) {
         if (x.gift >= 0.88) {
@@ -7566,6 +7579,7 @@ function apprTick(report) {
   A.shops.forEach(s => { const min = Math.min(12 * 60, (now - s.last) / 60000); const g = Math.floor(min * s.rate); if (g > 0) { gold += g; s.last = now; } });
   if (gold) { S.gold += gold; lines.push('弟子の店から売り上げ ' + gold + '金'); }
   if (lines.length) save();
+  if (lines.length > 10) { const more = lines.length - 9; return lines.slice(0, 9).concat(['（ほか ' + more + ' 件。留守の間も弟子が働いていたよ）']); }
   return lines;
 }
 const apprReady = () => isOpen('appr') && (appr().list.some(x => x.at <= Date.now()) || appr().shops.some(s => Date.now() - s.last > 30 * 60000));
@@ -7573,7 +7587,7 @@ SCREENS.appr = () => {
   const A = appr();
   const now = Date.now();
   const card = (x, k) => '<div class="card"><div class="row"><div class="grow"><b>' + x.n + '</b>　' + (x.staff ? '職人' : '弟子 Lv' + x.lv) + '<div class="small">' + (x.staff ? '一人前の職人' : '次のLvまで ' + Math.max(0, 3 * (x.lv + 1) - x.xp)) + '・ひとつ約' + Math.ceil(apprSpeed(x) / 60000) + '分</div></div></div>' +
-    '<div class="g2" style="margin-top:4px"><button class="small' + (x.mode === 'forge' ? ' on' : '') + '" ' + on(() => { x.mode = 'forge'; save(); render(); }) + '>武器を打つ</button><button class="small' + (x.mode === 'order' ? ' on' : '') + '" ' + on(() => { x.mode = 'order'; save(); render(); }) + '>依頼をこなす</button></div>' +
+    '<div class="g3" style="margin-top:4px"><button class="small' + (x.mode === 'forge' ? ' on' : '') + '" ' + on(() => { x.mode = 'forge'; save(); render(); }) + '>武器を打つ</button><button class="small' + (x.mode === 'order' ? ' on' : '') + '" ' + on(() => { x.mode = 'order'; save(); render(); }) + '>依頼をこなす</button><button class="small' + (x.mode === 'gather' ? ' on' : '') + '" ' + on(() => { x.mode = 'gather'; save(); render(); }) + '>素材を集める</button></div>' +
     (x.mode === 'forge' ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => pickView('打つ武器種', TNAME.map((n, t) => [t, n]), x.type, v => { x.type = v; save(); render(); })) + '>打つ武器種：<b>' + TNAME[x.type] + '</b>（条件は鍛冶のおまかせ：' + afLabel(afState()) + '）</button>' : '<div class="small" style="margin-top:4px">依頼人の形・獲物の弱点・求めるランクで、素材を節約して打って渡す</div>') +
     '<div class="small" style="margin-top:4px">' + (x.at <= now ? '<b>仕上がっている！</b>' : '次の仕上がりまで あと' + Math.ceil((x.at - now) / 60000) + '分') + '</div>' +
     (x.log.length ? '<div class="small" style="text-align:left;color:#6a5a40">' + x.log.slice(-3).map(l => '・' + l).join('<br>') + '</div>' : '') + '</div>';
@@ -7731,8 +7745,8 @@ MANUAL.push(['打ち込みの3段', '「叩いて打つ」で3つの段に挑む
 // ===== 台：組み替える (染め込み・変形・刻印・研ぐ・銘) =====
 const BENCH = { u: 0 };
 OPENERS.push({ key: 'bench', ready: () => (S.crafted || 0) >= 6 || ['dye', 'morph', 'sharp', 'mei'].some(k => S.unl[k]) });
-UNL.bench = ['組み替えの台', '鍛冶の画面に<b>組み替えの台</b>ができたよ。<br>打った武器の<b>付与効果を結晶で引き直す</b>（刻印）のはここ。この先、変形・銘も、この台にまとまっていくよ。'];
-MANUAL.push(['組み替えの台', '鍛冶の画面の下から。打った武器に手を加える場所。刻印（付与効果を結晶1で引き直す）、変形、銘を刻む、がタブで並ぶ。', 'bench']);
+UNL.bench = ['組み替えの台', '工房の奥に<b>組み替えの台</b>ができたよ。<br>打った武器の<b>付与効果を結晶で引き直す</b>（刻印）のはここ。この先、変形・銘も、この台にまとまっていくよ。'];
+MANUAL.push(['組み替えの台', '工房の奥から。打った武器に手を加える場所。刻印（付与効果を結晶1で引き直す）、変形、銘を刻む、がタブで並ぶ。', 'bench']);
 const BENCH_TABS = [['rune', '刻印', () => true], ['morph', '変形', () => isOpen('morph')], ['meib', '銘', () => isOpen('mei')]];
 function benchTabs(cur) {
   const list = BENCH_TABS.filter(([, , ok]) => ok());
@@ -7759,10 +7773,10 @@ SCREENS.meib = () => {
 function benchGo(u) { BENCH.u = u; go('rune'); }
 
 // ===== 祠：育てる (溶かし込む・襲名・進化・宿り) =====
-const shrineOpen = () => isOpen('evo');
+const shrineOpen = () => isOpen('evo') || isOpen('relic') || isOpen('dungeon');
 function shrineTabs(cur) {
   if (!shrineOpen()) return '';
-  const list = [['fuse', '溶かし込む', () => true], ['heir', '襲名', () => isOpen('heir')], ['evo', '進化', () => isOpen('evo')], ['souls', '宿り', () => isOpen('soul')]].filter(([, , ok]) => ok());
+  const list = [['fuse', '溶かし込む', () => true], ['evo', '進化', () => isOpen('evo')], ['relic', '太古', () => isOpen('relic')], ['legend', '神話', () => isOpen('dungeon')]].filter(([, , ok]) => ok());
   return '<div style="display:grid;grid-template-columns:repeat(' + list.length + ',1fr);gap:4px;margin-bottom:6px">' + list.map(([k, n]) => '<button class="small' + (cur === k ? ' on' : '') + '" style="min-height:40px" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>').join('') + '</div>';
 }
 SCREENS.evo = () => {
@@ -7978,6 +7992,8 @@ function c2Finish(g, sc) {
   }
   window.F3X = og ? { bp: 5, lift: 1, og: 1 } : null;
   S.gradeBest = Math.max(+S.gradeBest || 0, g);
+  const sk = window.C4_READY ? skillAdd(F.type, g) : '';
+  if (sk) setTimeout(() => tip(sk), 2000);
   return { g };
 }
 window.C2_READY = 1;
@@ -8039,8 +8055,8 @@ function gradeBonus(o, inst) {
 
 // ===== 週替わりのお題: one shape and one element each week; forge your best =====
 OPENERS.push({ key: 'wtheme', ready: () => S.bosses[2] > 0 });
-UNL.wtheme = ['週替わりのお題', '鍛冶の画面に<b>週替わりのお題</b>ができたよ。<br>毎週月曜に「<b>闇の大剣</b>」のようなお題が変わる。お題の形と属性で打つと記録が残り、<b>優・秀・神業</b>を出すとご褒美がもらえる。何度でも挑めるよ。'];
-MANUAL.push(['週替わりのお題', '鍛冶の画面の「週替わりのお題」から。毎週月曜にお題（形と属性）が変わる。お題どおりの武器を「叩いて打つ」と、その出来で記録（威力×出来栄え）。優で結晶3、秀で星片3、神業で結晶5と星片5（各週1回ずつ）。', 'wtheme']);
+UNL.wtheme = ['週替わりのお題', '工房の奥に<b>週替わりのお題</b>ができたよ。<br>毎週月曜に「<b>闇の大剣</b>」のようなお題が変わる。お題の形と属性で打つと記録が残り、<b>優・秀・神業</b>を出すとご褒美がもらえる。何度でも挑めるよ。'];
+MANUAL.push(['週替わりのお題', '工房の奥の「週替わりのお題」から。毎週月曜にお題（形と属性）が変わる。お題どおりの武器を「叩いて打つ」と、その出来でご褒美。記録はお題の武器1本で15秒の試し斬り。優で結晶3、秀で星片3、神業で結晶5と星片5（各週1回ずつ）。', 'wtheme']);
 const WT_ELS = () => ['火', '水', '風', '地', '雷'].concat(unlocked(6) ? ['光', '闇'] : []);
 function wtheme() {
   const wk = weekNo();
@@ -8059,9 +8075,7 @@ function wthemeCheck(inst) {
   const th = wtheme();
   const w = W[inst.w];
   if (w.t !== th.t || w.el !== th.el) return '';
-  const sc = Math.round(power(inst) * (1 + inst.gd * 0.1));
   const out = [];
-  if (sc > th.st.best) { th.st.best = sc; th.st.bw = w.n; out.push('お題の記録 ' + sc + '！'); }
   WT_PRIZE.forEach(([g, n, txt, fn]) => { if (inst.gd >= g && !th.st.got[g]) { th.st.got[g] = 1; fn(S); out.push(n + 'のご褒美：' + txt); } });
   return out.length ? '<div class="small" style="color:#b8600b"><b>週替わりのお題</b>：' + out.join('・') + '</div>' : '';
 }
@@ -8069,11 +8083,12 @@ SCREENS.wtheme = () => {
   const th = wtheme();
   const ms = 7 * 86400000 - (Date.now() - ((th.wk * 7 - 3) * 86400000 + new Date().getTimezoneOffset() * 60000));
   const left = Math.max(0, Math.ceil(ms / 86400000));
-  return head('週替わりのお題', 'forge') +
+  return head('週替わりのお題', 'back') +
     '<div class="card" style="background:#ffe3a8;text-align:center"><div class="small">今週のお題（あと' + left + '日）</div><div style="font-size:22px"><b>' + elName(th.el) + 'の' + TNAME[th.t] + '</b></div>' +
     '<div class="small">記録：' + (th.st.best ? '<b>' + th.st.best + '</b>（' + th.st.bw + '）' : 'まだなし') + '</div></div>' +
     WT_PRIZE.map(([g, n, txt]) => '<div class="card row small"><span class="grow">' + n + '以上で打つ：' + txt + '</span><b>' + (th.st.got[g] ? 'もらった' : '―') + '</b></div>').join('') +
-    '<div class="card small">記録＝威力×（1＋出来栄え×0.1）。「叩いて打つ」で打った物だけ数える。</div>' +
+    '<div class="card small">ご褒美は「叩いて打つ」でお題の武器を打ったときの出来栄えで。記録は、お題の武器1本で15秒の<b>試し斬り</b>（1秒あたりの傷）。</div>' +
+    (window.C4_READY ? (wtCutList().length ? '<div class="small">試し斬りで記録を測る</div>' + wtCutList().map(i => '<button class="card row" style="width:100%;text-align:left" ' + on(() => wtCut(i.u)) + '>' + img(W[i.w].img, 36) + '<span class="grow small"><b>' + wname(i) + '</b><br>威力 ' + power(i) + '</span><b>斬る</b></button>').join('') : '<div class="small">お題の武器を打つと、試し斬りで記録を測れる。</div>') : '') +
     '<button style="height:54px;width:100%;background:var(--orange)" ' + on(() => { F.type = th.t; F.slots = [null, null, null, null]; F.pick = 0; go('forge'); }) + '>この形で鍛冶へ</button>';
 };
 
@@ -8117,6 +8132,278 @@ function revealFx(grade, great) {
 // play time, only while the game is on screen (shown in the survey)
 setInterval(() => { if (document.visibilityState === 'visible') S.play = (+S.play || 0) + 60000; }, 60000);
 window.C3_READY = 1;
+
+// ===== 2026-12-02 (2): 太古・神話 above 天外, the underground moved, 託す, 腕前, the back room, idle play =====
+// the sealed underground still answers to old links: they open the 神話 workshop in the shrine
+SCREENS.dungeon = () => SCREENS.legend();
+for (let i = MANUAL.length - 1; i >= 0; i--) if (GONE.has(MANUAL[i][2])) MANUAL.splice(i, 1);
+for (let i = OPENERS.length - 1; i >= 0; i--) if (GONE.has(OPENERS[i].key)) OPENERS.splice(i, 1);
+// old saves: old-iron and legendary weapons take their new ranks; a test-cut that was cut short gives the weapons back
+function cut2Migrate() {
+  if (S.wtPrev && Array.isArray(S.wtPrev) && !(R && R.wt)) { S.equip = S.wtPrev.filter(u => S.inv.some(i => i.u === u)); if (!S.equip.length && S.inv[0]) S.equip = [S.inv[0].u]; delete S.wtPrev; }
+}
+cut2Migrate();
+
+// ===== 夢の回廊 now holds what the underground used to give =====
+function dreamDeepLoot(d, inst) {
+  const out = [];
+  const floor = 5 + d.loop * 6 + Math.min(12, dreamState().best * 2);
+  if (inst && W[inst.w].kind === 'legend') {
+    for (let k = 0; k < 2 + d.loop * 2; k++) { const line = awakenStep(inst); if (line) out.push(line.replace(/<[^>]+>/g, '')); }
+  }
+  if (isOpen('relic')) {
+    const scrap = 6 * d.loop + Math.floor(d.got / 6);
+    S.dun.scrap += scrap;
+    out.push('太古の屑 +' + scrap);
+    const parts = 1 + d.loop;
+    for (let k = 0; k < parts; k++) { const p = rollPart(floor); S.dun.parts[p] = (S.dun.parts[p] || 0) + 1; }
+    out.push('太古の部品 ×' + parts);
+    if (d.loop >= 3) { S.dun.drop++; out.push('深淵の雫 ×1'); }
+  }
+  if (isOpen('dungeon') && Math.random() < 0.3 + d.loop * 0.15) {
+    const q = Math.random() * 100 < floor * 2 - 20 ? 2 : Math.random() * 100 < floor * 5 ? 1 : 0;
+    const id = rnd(FXK)[0] + q;
+    S.dun.stones[id] = (S.dun.stones[id] || 0) + 1;
+    out.push('魔石「' + FX[id].n + '」');
+  }
+  if (isOpen('dunmat')) {
+    const got = {};
+    for (let k = 0; k < 2 * d.loop; k++) { const m = rollDunMat(floor); if (m) { got[m.id] = (got[m.id] || 0) + 1; addMat(m.id, 1); } }
+    const l = Object.entries(got).map(([id, n]) => M[id].n + '×' + n);
+    if (l.length) out.push(l.join('・'));
+  }
+  return out.length ? '<br><span class="small">' + out.join('、') + '</span>' : '';
+}
+
+// ===== 託す: hand a weapon to someone you trust and let them face the guardian =====
+OPENERS.push({ key: 'entrust', ready: () => S.bosses[0] > 0 });
+UNL.entrust = ['託す', '冒険の地図で、まだ倒していない強敵や主を<b>依頼人に託せる</b>ようになったよ。<br>武器の威力が<b>目安</b>に届いていれば勝って、先へ進める。冒険が苦手でも、良い武器を打てば物語は進むんだ。<br>（素材は自分で倒すより少なめ。武器は戻ってくる）'];
+MANUAL.push(['託す', '冒険の地図で、まだ倒していない強敵・主を選び「託す」。武器1本を選んで依頼人に挑ませる。強さ＝威力×属性（弱点なら×1.3、同じ属性なら×0.75）×出来栄え（1段ごとに+3%）。目安に届けば必ず勝ち、深さや物語が進む。素材と金は自分で倒すより少なめ。負けても武器は戻り、何度でも託せる。', 'entrust']);
+const bossOf = (a, s) => AREAS[a].stages[s].boss;
+function entrustNeed(a, s) {
+  const pk = POST_K[a] ? Math.sqrt(POST_K[a][0]) : 1;
+  return Math.round(ATK[landRank(a)] * 10 * (1 + 0.1 * s) * (s === LAST ? 1.1 : 1) * pk);
+}
+function entrustScore(inst, a, s) {
+  const el = W[inst.w].el;
+  const b = bossOf(a, s);
+  const em = el && el === weakOf(b.el) ? 1.3 : el && el === b.el ? 0.75 : 1;
+  return Math.round(power(inst) * em * (1 + 0.03 * (inst.gd || 0)));
+}
+const entrustWho = () => { const l = typeof openClients === 'function' ? openClients() : []; return l.length ? rnd(l).n : '旅の剣士'; };
+function entrust(a, s, u) {
+  const inst = S.inv.find(i => i.u === u);
+  if (!inst || s !== Math.min(LAST, S.depth[a]) || (s === LAST && S.bosses[a] > 0)) return;
+  const b = bossOf(a, s);
+  const need = entrustNeed(a, s);
+  const sc = entrustScore(inst, a, s);
+  const who = entrustWho();
+  if (sc < need) {
+    Sound.play('miss');
+    show('<div style="font-size:17px">' + who + 'は' + b.n + 'に挑んだが…</div><div class="small">押し返された。強さ ' + sc + ' ／ 目安 ' + need + '<br>もう少し強い武器を打とう。武器は戻ってきたよ。</div>');
+    return;
+  }
+  const got = {};
+  if (s < LAST) {
+    gather(a, s, 5, got, true);
+    const gold = 30 * (storyPos(a) + 1) * (s + 1);
+    S.gold += gold;
+    S.depth[a] = s + 1;
+    S.crystal += 2;
+    save();
+    go('map', { sel: a });
+    Sound.play('great');
+    show('<div style="font-size:17px">' + who + 'が' + b.n + 'を倒した！</div><div class="small">' + wname(inst) + 'の強さ ' + sc + '（目安 ' + need + '）<br>「' + AREAS[a].stages[s + 1].n + '」へ進めるようになった！<br>結晶 +2・金 +' + gold + '</div><div class="g3">' + gainText(got) + '</div>');
+    return;
+  }
+  const first = !S.bosses[a];
+  S.bosses[a]++;
+  S.depth[a] = 5;
+  AREAS[a].drop.forEach(n => { const id = MID[n]; if (id && n !== '星の欠片') { addMat(id, 1); got[id] = (got[id] || 0) + 1; } });
+  gather(a, LAST, 4, got, true);
+  const gold = 80 * (storyPos(a) + 1);
+  S.gold += gold;
+  if (first) S.crystal += 5;
+  save();
+  const next = first && ROADS[a] && !S.road[a] && (!ROADS[a].ending || S.ending) ? NEXT[a] : null;
+  go('map', { sel: next !== null ? next : a });
+  Sound.play('secret');
+  show('<div style="font-size:17px">' + who + 'が' + b.n + 'を倒した！</div><div class="small">' + wname(inst) + 'の強さ ' + sc + '（目安 ' + need + '）' + (first && a < 6 ? '<br>伝説の剣の欠片を取り戻した！' : '') + '<br>金 +' + gold + (first ? '・結晶 +5' : '') + '</div><div class="g3">' + gainText(got) + '</div>');
+}
+SCREENS.entrust = () => {
+  const a = arg.a, s = arg.s;
+  if (a === undefined || !AREAS[a] || !AREAS[a].stages[s]) return head('託す', 'map');
+  const b = bossOf(a, s);
+  const need = entrustNeed(a, s);
+  const list = S.inv.filter(i => !i.box && W[i.w].kind !== 'junk').map(i => [i, entrustScore(i, a, s)]).sort((x, y) => y[1] - x[1]).slice(0, 18);
+  return head('託す', 'map') + '<div class="card"><b>' + AREAS[a].n + '・' + AREAS[a].stages[s].n + '</b><br>' + b.n + '（' + elName(b.el) + '）　弱点：' + elName(weakOf(b.el)) +
+    '<div style="font-size:18px;margin-top:4px">目安の強さ <b>' + need + '</b></div><div class="small">強さ＝威力×属性（弱点×1.3、同じ属性×0.75）×出来栄え。目安に届けば必ず勝つ。武器は戻ってくる。</div></div>' +
+    (list.length ? list.map(([i, sc]) => '<button class="card row" style="width:100%;text-align:left' + (sc >= need ? ';background:#e4f4dc' : '') + '" ' + on(() => entrust(a, s, i.u)) + '>' + img(W[i.w].img, 40) + '<span class="grow small"><b>' + wname(i) + '</b><br>強さ ' + sc + (sc >= need ? '　<b style="color:#1f6b3a">届く</b>' : '　あと ' + (need - sc)) + '</span></button>').join('') : '<div class="small">武器がないよ。</div>');
+};
+const entrustBtn = (a, s) => isOpen('entrust') && s === Math.min(LAST, S.depth[a]) && !(s === LAST && S.bosses[a] > 0) ? '<button style="height:56px;background:#e8dcff" ' + on(() => go('entrust', { a, s })) + '>' + (s === LAST ? '主' : '強敵') + 'を託す：' + bossOf(a, s).n + '<br><span class="small">目安の強さ ' + entrustNeed(a, s) + '</span></button>' : '';
+
+// ===== 腕前: the more 秀 a shape has seen, the better the skipped forging comes out =====
+const skillMap = () => (S.skill && typeof S.skill === 'object' ? S.skill : (S.skill = {}));
+const SKILL_STEP = [[15, 3], [5, 2]];
+function skipGrade(t) { const n = +skillMap()[t] || 0; const x = SKILL_STEP.find(([k]) => n >= k); return x ? x[1] : 1; }
+function skillAdd(t, g) {
+  if (g < 3) return '';
+  const m = skillMap();
+  const before = skipGrade(t);
+  m[t] = Math.min(999, (+m[t] || 0) + 1);
+  const after = skipGrade(t);
+  return after > before ? TNAME[t] + 'の腕前が上がった！ 省略しても「' + GRADES[after] + '」で打てる' : '';
+}
+MANUAL.push(['腕前', '叩いて打って「秀」以上を出すと、その武器種の腕前が上がる。秀以上5回で、省略して打っても「優」、15回で「秀」になる。省略のボタンに今の出来が出る。', 'core']);
+
+// ===== 工房の奥: everything that is not the anvil itself =====
+const BACK = () => [
+  ['armory', '防具の台（鎧・指輪）', '#cfe4dc', isOpen('armor')],
+  ['tengai', '天の炉', '#e0f4ff', isOpen('tengai')],
+  ['rune', '組み替えの台（刻印・変形・銘）', '#e8dcff', isOpen('bench')],
+  ['fuse', '継承の祠（溶かし込む・進化・太古・神話）', '#f4e4d0', shrineOpen()],
+  ['wtheme', '週替わりのお題（試し斬り）', '#ffe3a8', isOpen('wtheme')],
+  ['shelf', '展示棚と工房の評判', '#fff2b8', isOpen('shelf')],
+  ['rest', '寝かせ炉' + (restReady() ? '（受け取れる）' : ''), '#ffe0d0', isOpen('rest')],
+  ['appr', '弟子の部屋', '#e4f4dc', isOpen('appr')],
+  ['reso', '相性の手帳', '#e8f0ff', isOpen('reso')],
+  ['memory', '欠片の記憶' + (typeof memDone === 'function' ? '（' + memDone() + ' / ' + MEMS.length + '）' : ''), '#ffe9a8', isOpen('memory')],
+];
+SCREENS.back = () => head('工房の奥', 'forge') + '<div class="card small">打つこと以外は、ここにまとめたよ。</div>' +
+  BACK().map(([k, n, c, ok]) => ok ? '<button style="height:52px;width:100%;margin-bottom:6px;background:' + c + '" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>' : '<button style="height:44px;width:100%;margin-bottom:6px" disabled>？？？</button>').join('');
+const backBtn = () => { const n = BACK().filter(x => x[3]).length; return n ? '<button style="height:52px;background:#e8e0c8;flex-shrink:0" ' + on(() => go('back')) + '>工房の奥（' + n + '）' + (restReady() ? '　●' : '') + '</button>' : ''; };
+
+// ===== 名工の印 stands out, and the best pieces go on the shelf =====
+const markOf = inst => inst.gd === 5 ? '❖' : inst.gd === 4 ? '◈' : '';
+OPENERS.push({ key: 'shelf', ready: () => S.inv.some(i => i.gd >= 4) });
+UNL.shelf = ['展示棚と工房の評判', '名工の一本ができたね！ 工房の奥に<b>展示棚</b>ができたよ。<br>自慢の武器を6本まで飾れる。飾った武器を見に客が来て、<b>アプリを閉じている間も</b>金を落としていく（最大12時間分）。<br>名工の印は◈、極みの印は❖で名前に出るよ。'];
+MANUAL.push(['展示棚と工房の評判', '工房の奥から。武器を6本まで飾れる（飾っている間は装備できない）。1時間あたりの評判＝ランク×ランク×出来栄えの重み×3金（神業2倍・極み3倍）。閉じている間も最大12時間分たまり、開いたときに受け取る。', 'shelf']);
+const SHELF_N = 6;
+const shelf = () => S.inv.filter(i => i.shelf);
+const fameOf = i => Math.round(i.r * i.r * (i.gd === undefined ? 1 : [0.5, 0.5, 1, 1.5, 2, 3][i.gd]) * 3);
+const fameRate = () => shelf().reduce((a, i) => a + fameOf(i), 0);
+function shelfPut(u) {
+  const i = S.inv.find(x => x.u === u);
+  if (!i) return;
+  if (i.shelf) { delete i.shelf; delete i.box; }
+  else {
+    if (shelf().length >= SHELF_N) return;
+    i.shelf = 1; i.box = 1;
+    S.equip = S.equip.filter(x => x !== u);
+    if (!S.equip.length) { const f = S.inv.find(x => !x.box); if (f) S.equip = [f.u]; }
+  }
+  save();
+  render();
+}
+SCREENS.shelf = () => {
+  const on_ = shelf();
+  const cand = S.inv.filter(i => !i.shelf && W[i.w].kind !== 'junk').sort((a, b) => fameOf(b) - fameOf(a)).slice(0, 24);
+  return head('展示棚', 'back') + '<div class="card" style="text-align:center">工房の評判：1時間に <b>' + fameRate() + '金</b><div class="small">閉じている間も最大12時間分たまる</div></div>' +
+    '<div class="g3">' + Array.from({ length: SHELF_N }, (_, k) => { const i = on_[k]; return i ? '<button class="tile" style="background:#fff2b8" ' + on(() => shelfPut(i.u)) + '>' + img(W[i.w].img, 48) + '<span>' + wname(i) + '</span><span class="small">' + fameOf(i) + '金/時</span></button>' : '<div class="tile" style="opacity:.5">あき</div>'; }).join('') + '</div>' +
+    '<div class="small" style="margin-top:6px">飾る武器（タップで飾る・評判の高い順）</div><div class="g3">' + cand.map(i => '<button class="tile" ' + (on_.length < SHELF_N ? '' : 'disabled ') + on(() => shelfPut(i.u)) + '>' + img(W[i.w].img, 40) + '<span>' + wname(i) + '</span><span class="small">' + fameOf(i) + '金/時</span></button>').join('') + '</div>';
+};
+// the takings: counted while open and while closed
+function fameTick(back) {
+  if (!isOpen('shelf')) { S.fameT = Date.now(); return; }
+  const now = Date.now();
+  const last = +S.fameT || now;
+  const hrs = Math.min(12, Math.max(0, (now - last) / 3600000));
+  const g = Math.floor(hrs * fameRate());
+  if (g < 1 && !back) return;
+  S.fameT = now;
+  if (g > 0) { S.gold += g; save(); if (back && g >= 20) setTimeout(() => tip('留守の間に、工房の評判で ' + g + '金 が入ったよ'), 1800); }
+}
+
+// ===== 寝かせ炉: leave materials by the banked fire; some come out 上 or 極 =====
+OPENERS.push({ key: 'rest', ready: () => isOpen('qual') });
+UNL.rest = ['寝かせ炉', '工房の奥に<b>寝かせ炉</b>を作ったよ。<br>素材を5個まで入れて<b>3時間</b>寝かせると、<b>上</b>や<b>極</b>に変わることがある。アプリを閉じていても進むよ。'];
+MANUAL.push(['寝かせ炉', '工房の奥から。3つの炉に、同じ素材を5個まで入れて3時間。取り出すとき、1個ごとに35%で「上」、6%で「極」になる（鉱石・木・魔物の素材だけ）。', 'rest']);
+const REST_MS = 3 * 3600000;
+const restSlots = () => { if (!Array.isArray(S.rest)) S.rest = []; S.rest = S.rest.filter(x => x && M[x.id] && x.n > 0).slice(0, 3); return S.rest; };
+const restReady = () => isOpen('rest') && restSlots().some(x => x.at <= Date.now());
+let RESTPICK = false;
+function restPut(id) {
+  if (restSlots().length >= 3 || have(id) < 1) return;
+  const n = Math.min(5, have(id));
+  S.mats[id] -= n;
+  S.rest.push({ id, n, at: Date.now() + REST_MS });
+  RESTPICK = false;
+  save();
+  render();
+}
+function restTake(k) {
+  const x = restSlots()[k];
+  if (!x || x.at > Date.now()) return;
+  addMat(x.id, x.n);
+  let a = 0, b = 0;
+  for (let j = 0; j < x.n; j++) { const r = Math.random(); if (r < 0.06) b++; else if (r < 0.41) a++; }
+  if (a) qAdd(x.id, 1, a);
+  if (b) qAdd(x.id, 2, b);
+  S.rest.splice(k, 1);
+  save();
+  render();
+  Sound.play(b ? 'secret' : a ? 'great' : 'get');
+  tip(M[x.id].n + '×' + x.n + 'を取り出した' + (a || b ? '（上×' + a + '・極×' + b + '）' : '（変わらなかった）'));
+}
+SCREENS.rest = () => {
+  const sl = restSlots();
+  const now = Date.now();
+  const cand = DATA.M.filter(m => have(m.id) > 0 && qualKind(m)).sort((x, y) => y.r - x.r).slice(0, 30);
+  return head('寝かせ炉', 'back') + '<div class="card small">同じ素材を5個まで入れて3時間。上や極に変わることがある。閉じていても進む。</div>' +
+    Array.from({ length: 3 }, (_, k) => { const x = sl[k]; if (!x) return '<div class="card small">あいている炉</div>'; const left = Math.max(0, Math.ceil((x.at - now) / 60000)); return '<div class="card row">' + img(M[x.id].img, 36) + '<div class="grow small"><b>' + M[x.id].n + '×' + x.n + '</b><br>' + (left ? 'あと ' + (left >= 60 ? Math.floor(left / 60) + '時間' + (left % 60) + '分' : left + '分') : '寝かせ終わった！') + '</div><button class="small' + (left ? '' : ' on') + '" ' + (left ? 'disabled ' : '') + on(() => restTake(k)) + '>取り出す</button></div>'; }).join('') +
+    (sl.length < 3 ? '<div class="small">入れる素材（ランクの高い順）</div><div class="g3">' + cand.map(m => '<button class="tile" ' + on(() => restPut(m.id)) + '>' + img(m.img, 32) + '<span>' + m.n + '</span><span>×' + have(m.id) + '</span></button>').join('') + '</div>' : '');
+};
+
+// ===== 週替わりのお題 × 試し斬り: the record is a fifteen-second cut with that one blade =====
+function wtCut(u) {
+  const i = S.inv.find(x => x.u === u);
+  if (!i || R) return;
+  S.wtPrev = S.equip.slice();
+  S.equip = [u];
+  dummyStart();
+  if (R) R.wt = u;
+  // stand the smith right in front of the dummy, so the record measures the blade, not the walk
+  const near = () => { if (Q && Q.boss) { P.x = Q.boss.x; P.y = Q.boss.y + 46; P.path = []; } };
+  [200, 600, 1200].forEach(t => setTimeout(near, t));
+}
+function wtCutEnd() {
+  const e = Q && Q.boss;
+  const dmg = e ? Math.round(e.max - e.hp) : 0;
+  const per = Math.round(dmg / DUMMY_T);
+  const u = R.wt;
+  Q = null;
+  R = null;
+  S.equip = (S.wtPrev || []).filter(x => S.inv.some(i => i.u === x));
+  if (!S.equip.length && S.inv[0]) S.equip = [S.inv[0].u];
+  delete S.wtPrev;
+  const th = wtheme();
+  const i = S.inv.find(x => x.u === u);
+  const best = per > th.st.best;
+  if (best) { th.st.best = per; th.st.bw = i ? W[i.w].n : ''; }
+  save();
+  go('wtheme');
+  Sound.play(best ? 'great' : 'get');
+  show(img(G.dummy, 56, 56, 'align-self:center') + '<div style="font-size:17px">お題の試し斬り</div><div style="font-size:22px"><b>' + per.toLocaleString() + '</b><span class="small"> /秒</span></div><div class="small">' + (best ? '今週の記録を更新！' : '記録は ' + th.st.best.toLocaleString() + '/秒') + '</div>');
+}
+const wtCutList = () => { const th = wtheme(); return S.inv.filter(i => W[i.w].t === th.t && W[i.w].el === th.el && !i.box).sort((a, b) => power(b) - power(a)).slice(0, 6); };
+
+// ===== 留守番: apprentices keep working while the app is closed (up to 12 hours) =====
+const APPR_AWAY_H = 12;
+MANUAL.push(['弟子の留守番', '弟子はアプリを閉じている間も働く（最大12時間分）。仕事は「武器を打つ」「依頼をこなす」「素材を集める」（行ったことのある土地で素材を4個ずつ）。開いたときにまとめて報告が届く。', 'appr']);
+function apprGather(x) {
+  const areas = AREAS.map((_, a) => a).filter(a => unlocked(a) && S.depth[a] > 0);
+  if (!areas.length) return x.n + '：行ける土地がなかった';
+  const a = rnd(areas);
+  const st = Math.min(LAST, S.depth[a]) - (S.depth[a] >= 5 ? 0 : 1);
+  const got = {};
+  gather(a, Math.max(0, st), 4, got);
+  x.xp += 1;
+  return x.n + 'が' + AREAS[a].n + 'で素材を4個集めた';
+}
+window.C4_READY = 1;
+setTimeout(() => { fameTick(true); }, 1200);
+setInterval(() => fameTick(false), 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fameTick(true); });
 render();
 checkGoals();
 initCloud();
