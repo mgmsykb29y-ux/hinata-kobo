@@ -1088,7 +1088,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (el && !el.disabled && acts[+el.dataset.a]) { Sound.play('tap'); acts[+el.dataset.a](); }
 });
-const SCREEN_KEY = { relic: 'relic', reforge: 'relic', dungeon: 'dungeon', dive: 'dungeon', legend: 'dungeon', socket: 'dungeon', armory: 'armor', tengai: 'tengai', inner: 'inner', inwork: 'inner', weekly: 'weekly', map: 'gate', shop: 'shop', order: 'order', trade: 'trade', pray: 'pray', garden: 'garden', brew: 'pot', inn: 'quests', quests: 'quests', black: 'black', facility: 'facility', tent: 'workers', fuse: 'fuse', stall: 'stall', build: 'town' };
+const SCREEN_KEY = { relic: 'relic', reforge: 'relic', dungeon: 'dungeon', dive: 'dungeon', legend: 'dungeon', socket: 'dungeon', armory: 'armor', tengai: 'tengai', inner: 'inner', inwork: 'inner', weekly: 'weekly', map: 'gate', shop: 'shop', order: 'order', trade: 'trade', pray: 'pray', garden: 'garden', brew: 'pot', inn: 'daily', quests: 'quests', black: 'black', facility: 'facility', tent: 'workers', fuse: 'fuse', stall: 'stall', build: 'town' };
 function go(s, a = {}) {
   if (!isOpen(SCREEN_KEY[s])) { closeModal(); locked(); return; }
   // no forging or setting out while still in the wild
@@ -2811,7 +2811,7 @@ SCREENS.garden = () => {
     }).join('');
 };
 SCREENS.inn = () => head('冒険者の宿') + talk('冒険者が集まる宿だよ。今日の注文は、鍛冶の画面のいちばん上にも出ているよ。') +
-  '<button style="height:58px" ' + on(() => go('daily')) + '>今日の注文</button>' + (isOpen('workers') ? '<button style="height:58px" ' + on(() => go('tent')) + '>採集係の様子</button>' : '<div class="card small">？？？</div>') + '<div class="card small">？？？</div>';
+  '<button style="height:58px" ' + on(() => go('daily')) + '>今日の注文</button>' + '' + '<div class="card small">？？？</div>';
 SCREENS.tent = () => {
   const w = workers();
   return head('採集係の天幕') + S.disps.map((d, i) => '<div class="card small">採集係' + (i + 1) + '：' + (!d ? 'ひま' : d.at <= Date.now() ? AREAS[d.area].n + 'から帰ってきた！' : AREAS[d.area].n + 'で作業中（あと' + Math.ceil((d.at - Date.now()) / 60000) + '分）') + '</div>').join('') +
@@ -7888,6 +7888,16 @@ function f3Finish() {
   const g = f3Grade(sc);
   F3.st = 0;
   closeModal();
+  // a goal that asks for a high grade: after ten tries in a row that fall short, a small hint at the weakest step
+  const gid = GOALS[S.goal] && GOALS[S.goal].id;
+  const needG = { good1: 2, shu1: 3, god1: 4 }[gid];
+  if (needG && g < needG) {
+    S.gMiss = (+S.gMiss || 0) + 1;
+    if (S.gMiss % 10 === 0) {
+      const w = [[F3.s1, '①火入れ：長押しを離さず、温度の針を赤い帯の中に保とう'], [F3.s2, '②打ち込み：光る点が出たらすぐたたく。たたき逃した点が多いと下がる'], [F3.s3, '③焼き入れ：針が青い帯に入った瞬間に水へ。早すぎても遅すぎても下がる']].sort((x, y) => x[0] - y[0])[0][1];
+      setTimeout(() => tip('コツ：いちばん苦手だったのは、' + w), 1800);
+    }
+  } else S.gMiss = 0;
   S.gradeBest = Math.max(+S.gradeBest || 0, g);
   if (g === 4) S.godHands = (+S.godHands || 0) + 1;
   if (window.C2_READY) { const x = c2Finish(g, sc); craft([1, 2, 3, 3, 3, 3][x.g], F3.cores, x.g); return; }
