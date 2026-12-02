@@ -2081,7 +2081,8 @@ const TOWN_SPOTS = [
 // things that are not open yet are only ？？？
 const SPOT_KEY = { d_alch: 'pot', garden: 'garden', inn: 'daily', shop: 'shop', black: 'gate', pot: 'pot', book: 'pot', tool: 'tool', bench: 'facility', bed: 'night', map: 'gate', wall: 'gate', tent: 'workers', lot1: 'fuse', stall: 'shelf', lot2: 'town', lot3: 'town', dungeon: 'dungeon' };
 const spotOpen = q => isOpen(SPOT_KEY[q.id]);
-const shown = q => spotOpen(q) ? q : { ...q, v: '調べる', run: locked };
+const goneSpot = q => GONE.has(SPOT_KEY[q.id]);
+const shown = q => spotOpen(q) ? q : goneSpot(q) ? { ...q, v: '調べる', run: () => tip('ここは今は使っていないよ') } : { ...q, v: '調べる', run: locked };
 const spots = () => P.sc === 'field' ? fieldSpots() : TOWN_SPOTS.filter(q => q.sc === P.sc && (q.id !== 'guest' || (isNight() && S.guest))).map(shown);
 
 const P = { sc: 'town', x: 48, y: 124, dir: 'down', walk: 0, path: [] };
@@ -2168,6 +2169,7 @@ function openMove() {
   const btn = id => {
     const q = TOWN_SPOTS.find(s => s.id === id);
     const name = id === 'out_back' ? '町はずれの入口' : q.n;
+    if (goneSpot(q)) return '';
     if (!spotOpen(q)) return '<button class="small" disabled data-go="' + id + '">？？？</button>';
     return '<button class="small" data-go="' + id + '" ' + on(() => { closeModal(); travel(id); }) + '>' + name + '</button>';
   };
@@ -2716,7 +2718,7 @@ function frame(t) {
   actors.push({ y: P.y, draw: () => { if (arenaOn() && (Q.ghost > 0 || (Q.inv > 0 && Math.floor(t / 60) % 2))) cx.globalAlpha = Q.ghost > 0 ? 0.35 : 0.5; drawWalker('smith', P.x, P.y, P.dir, dx || dy ? Math.floor(P.walk) % 2 : 0); cx.globalAlpha = 1; } });
   actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
   TOWN_SPOTS.forEach(q => {
-    if (q.sc !== P.sc || spotOpen(q) || q.id === 'wall' || q.id === 'book' || q.sc === 'outskirts') return;
+    if (q.sc !== P.sc || spotOpen(q) || goneSpot(q) || q.id === 'wall' || q.id === 'book' || q.sc === 'outskirts') return;
     const b = q.box;
     cx.fillStyle = 'rgba(74,62,106,.93)';
     cx.beginPath();
