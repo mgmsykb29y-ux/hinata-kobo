@@ -128,6 +128,13 @@ body.inarena #pad{display:none}
 .eqcol{display:flex;flex-direction:column;gap:10px}
 .eqhero{width:156px;height:132px;display:flex;align-items:center;justify-content:center;background:#c8b48c;border:3px solid var(--ink);border-radius:10px}
 .eqhero img{image-rendering:pixelated}
+.eqhero{position:relative}
+.rglow{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0 12%,var(--ga) 30%,transparent 70%);animation:rgpulse 1.6s ease-in-out infinite alternate}
+.rgmon{animation:rgpulse 1.6s ease-in-out infinite alternate,rgmon 3s ease-in-out infinite}
+.rgbig::after{content:'';position:absolute;inset:-40%;border-radius:50%;border:2px solid var(--gb);opacity:.6;animation:rgring 2.4s ease-out infinite}
+@keyframes rgpulse{from{opacity:.55;transform:scale(.85)}to{opacity:1;transform:scale(1.15)}}
+@keyframes rgmon{0%,100%{background:radial-gradient(circle,#fff 0 12%,var(--ga) 30%,transparent 70%)}50%{background:radial-gradient(circle,#fff 0 12%,var(--gb) 30%,transparent 70%)}}
+@keyframes rgring{from{transform:scale(.5);opacity:.8}to{transform:scale(1.3);opacity:0}}
 .eqs{width:58px;height:58px;min-height:0;padding:2px;background:#8b7a5c;border:3px solid var(--ink);border-radius:8px;box-shadow:inset 3px 3px 0 #6a5a40;display:flex;align-items:center;justify-content:center;color:#f4ead2;font-size:12px}
 .eqs.full{background:#b8a47c}
 .eqs.sel{outline:3px solid #ffb23e;outline-offset:1px;background:#ffd88a}
@@ -6681,7 +6688,7 @@ function equipBody() {
   const right = eqSlot('紋', rg && eqImg(ART.icon[rg.icon]), () => eqPick('ring', 'ring'), EQ.slot === 'ring', !(g && isOpen('ring')));
   const hands = [0, 1, 2].map(k => eqSlot('武器' + (k + 1), ws[k] && img(W[ws[k].w].img, 44), () => eqPick('w' + k, 'weapon'), EQ.slot === 'w' + k, false)).join('');
   const maxhp = hallHp(maxHp(shards(), equipped()));
-  const frame = '<div class="eqframe"><div class="eqcol">' + left + '</div><div class="eqhero"><img src="' + heroPortrait() + '" alt="親方" style="width:152px;height:128px"></div><div class="eqcol">' + right + '</div></div>' +
+  const frame = '<div class="eqframe"><div class="eqcol">' + left + '</div><div class="eqhero"><img src="' + heroPortrait() + '" alt="親方" style="width:152px;height:128px">' + ringGlowHtml() + '</div><div class="eqcol">' + right + '</div></div>' +
     '<div class="eqstat small">体力 <b>' + maxhp + '</b>　被害軽減 <b>' + Math.round(gear.def) + '%</b>' + (st ? '　<b style="color:#b0780a">' + st.n + '</b>' : '') + (rg ? '<br>' + rg.n + '：' + rg.d : '') + '</div>' +
     '<div class="eqhands">' + hands + '</div>' +
     (EQ.slot ? '<div class="small" style="text-align:center;color:#b0780a">下から入れる物をタップ（もう一度欄を押すとやめる）</div>' : '<div class="small" style="text-align:center">欄をタップ→下の持ち物をタップで付け替え。持ち物だけタップすると詳しく見られる</div>');
@@ -6703,7 +6710,22 @@ function heroLook() {
   const g = !!window.G2_READY;
   const sh = g && wornShield();
   const rg = g && isOpen('ring') && g2().wear.ring;
-  return { bel: body ? ARM[body.id].el || '' : null, br: body ? body.r : 0, cel: charm ? ARM[charm.id].el || '' : null, sh: sh ? sh.el : null, rg: rg ? RINGS[rg].icon : null };
+  return { bel: body ? ARM[body.id].el || '' : null, br: body ? body.r : 0, cel: charm ? ARM[charm.id].el || '' : null, cr: charm ? charm.r : 0, sh: sh ? sh.el : null, rg: charm && rg ? rg : null };
+}
+// the ring glows at the hand: its element gives the colour, the 紋 a second colour that it pulses into
+const RING_GLOW = { '': '#e8eef8', 火: '#ff7a2a', 水: '#4ab0ff', 風: '#5ae08a', 地: '#e0a848', 雷: '#ffe040', 光: '#fff6b0', 闇: '#b060ff' };
+const MON_GLOW = { swift: '#9affd8', brink: '#ff3a5a', twin: '#ffcc33', soul: '#7dff5a', hunt: '#fffbe0', calm: '#8ad8ff', greed: '#e060ff', spirit: '#ff9a2a' };
+function ringGlow() {
+  const L = heroLook();
+  if (L.cel === null) return null;
+  return { a: RING_GLOW[L.cel] || RING_GLOW[''], b: L.rg ? MON_GLOW[L.rg] || null : null, r: L.cr };
+}
+// the moving glow over the gear-screen portrait (the picture itself only has the small stone)
+function ringGlowHtml() {
+  const g = ringGlow();
+  if (!g) return '';
+  const sz = 14 + Math.max(0, g.r - 3) * 3;
+  return '<span class="rglow' + (g.b ? ' rgmon' : '') + (g.r >= 5 ? ' rgbig' : '') + '" style="--ga:' + g.a + ';--gb:' + (g.b || g.a) + ';width:' + sz + 'px;height:' + sz + 'px;left:' + (91 - sz / 2) + 'px;top:' + (84 - sz / 2) + 'px"></span>';
 }
 // paint the cloth pixels in the colours of the armour's element
 function heroCloth(src, w, h, mask, el, apron) {
@@ -6742,15 +6764,16 @@ function heroPortrait() {
   x.drawImage(heroCloth(base, 48, 56, HERO.mask, L.bel, true), 8, 6);
   if (L.bel !== null) x.drawImage(hImg(HERO.ov[L.bel]), 0, 0);
   [4, 5, 6].forEach(r => { if (L.br >= r) x.drawImage(hImg(HERO.rk[r]), 0, 0); });
-  if (L.cel !== null) {
-    const pal = HERO.pal[L.cel];
-    x.fillStyle = '#4a2c2a'; x.fillRect(30, 35, 4, 4);
-    x.fillStyle = pal[1]; x.fillRect(31, 36, 2, 2);
-    x.fillStyle = pal[3]; x.fillRect(31, 36, 1, 1);
-  }
+  const ringAt = L.cel !== null;
   if (L.sh !== null) x.drawImage(hImg(ART.icon['sh' + elIdx(L.sh)]), 3, 34, 18, 18);
   if (w) x.drawImage(hImg(W[w.w].img), 42, 14, 28, 28);
-  if (L.rg) { x.fillStyle = '#fffbe0'; [[46, 44], [45, 43], [47, 43], [46, 42]].forEach(([a, b]) => x.fillRect(a, b, 1, 1)); }
+  if (ringAt) {
+    // the ring on the hand that holds the weapon: a small stone in the element's colour
+    const col = RING_GLOW[L.cel] || RING_GLOW[''];
+    x.fillStyle = '#4a2c2a'; x.fillRect(43, 40, 3, 3);
+    x.fillStyle = col; x.fillRect(44, 41, 1, 1);
+    x.fillStyle = L.rg ? MON_GLOW[L.rg] : '#ffffff'; x.fillRect(44, 40, 1, 1);
+  }
   heroPic = { key, url: c.toDataURL() };
   return heroPic.url;
 }
@@ -6786,6 +6809,26 @@ function heroGear(x, y, dir, front) {
   const wFront = dir !== 'up';
   const sFront = dir === 'down';
   if (front === wFront) draw(H.w, dir === 'left' ? -13 : dir === 'up' ? -12 : 2, -18, 11, dir === 'left');
+  // the ring glows at the hand; with a 紋 the light slowly changes between two colours
+  if (front && dir !== 'up') {
+    const g = ringGlow();
+    if (g) {
+      const t = performance.now() / 1000;
+      const hx = Math.round(x + (dir === 'left' ? -4 : dir === 'down' ? 4 : 4)), hy = Math.round(y - 9);
+      const mix = g.b ? (Math.sin(t * 2.2) + 1) / 2 : 0;
+      cx.save();
+      const col = mix > 0.5 ? g.b : g.a;
+      cx.fillStyle = col;
+      if (g.r >= 5) { cx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 4); cx.fillRect(hx - 2, hy, 5, 1); cx.fillRect(hx, hy - 2, 1, 5); }
+      cx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 4);
+      cx.fillRect(hx - 1, hy, 3, 1);
+      cx.fillRect(hx, hy - 1, 1, 3);
+      cx.globalAlpha = 1;
+      cx.fillStyle = Math.sin(t * 4) > 0 ? '#ffffff' : col;
+      cx.fillRect(hx, hy, 1, 1);
+      cx.restore();
+    }
+  }
   if (front === sFront) draw(H.s, dir === 'down' ? -11 : dir === 'up' ? 3 : dir === 'left' ? 0 : -8, -13, 8, false);
 }
 // ---------- rarity at a glance: tile backgrounds by rank, sparkle for the special ones ----------
