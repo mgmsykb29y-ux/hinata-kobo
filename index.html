@@ -1027,6 +1027,7 @@ function sanitize(d) {
   if (typeof cut3Migrate === 'function') cut3Migrate(s);
   if (typeof cut4Migrate === 'function') cut4Migrate(s);
   if (typeof cut5Migrate === 'function') cut5Migrate(s);
+  if (typeof cut6Migrate === 'function') cut6Migrate(s);
   return s;
 }
 let S = fresh();
@@ -2420,7 +2421,7 @@ const herbIcon = (k, s = 28) => '<img src="' + ART.icon[k] + '" alt="" style="wi
 const owned = () => Object.keys(ITEMS).filter(k => S.items[k] > 0);
 function renderHot() {
   const list = owned().slice(0, 8);
-  const html = Array.from({ length: 8 }, (_, i) => {
+  const html = Array.from({ length: Math.min(8, Math.max(4, list.length)) }, (_, i) => {
     const k = list[i];
     return '<button class="hs" data-h="' + (k || '') + '" aria-label="' + (k ? ITEMS[k].n : '空き') + '">' + (k ? '<img src="' + ART.icon[ITEMS[k].icon] + '" alt=""><b>' + S.items[k] + '</b>' : '') + '</button>';
   }).join('');
@@ -5045,43 +5046,44 @@ const UNL = {
 };
 const count = (n, need) => [Math.min(n, need), need];
 const GOALS = [
-  { id: 'g1', t: '武器を1本打とう', how: '工房の炉と設計図台で打てる', c: () => count(S.crafted, 1), un: 'gate' },
-  { id: 'sec1', t: '秘伝武器を1本見つけよう', how: '手帳に作り方の分かる秘伝がひとつある（緑青鉱と木漏れ日の雫で剣）', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 1), un: 'puzzle' },
-  { id: 'g3', t: '依頼人に武器を届けよう', how: '工房の依頼カウンターで注文を聞く', c: () => count(S.made, 1), un: 'shop' },
-  { id: 'good1', t: '「優」以上の出来で打とう', how: '「叩いて打つ」で3つの段をていねいに', c: () => count(+S.gradeBest || 0, 2), un: 'spirit' },
-  { id: 'g7', t: '森の深さ1の強敵を倒そう', how: '冒険の地図で「強敵を託す」か、自分で戦う', c: () => count(S.depth[0], 1), un: 'night' },
-  { id: 'g4', t: '武器を合わせて6本打とう', how: '素材の組み合わせを変えてみよう', c: () => count(S.crafted, 6), un: 'trait' },
-  { id: 'god1', t: '初めての神業を出そう', how: '3つの段をすべて決める。最初のうちは打ち込みがやさしい', c: () => count((+S.gradeBest || 0) >= 4 ? 1 : 0, 1), un: 'daily' },
-  { id: 'g9', t: '今日の注文を1つこなそう', how: '鍛冶の画面のいちばん上', c: () => count((+S.dailyEver || 0) + Object.keys(S.quests || {}).length, 1), un: 'appr' },
+  { id: 'g1', ch: '炉に火を入れる', t: '武器を1本打とう', how: '工房の炉と設計図台で打てる', c: () => count(S.crafted, 1) },
+  { id: 'sec1', t: '秘伝武器を1本見つけよう', how: '手帳に作り方の分かる秘伝がひとつある（緑青鉱と木漏れ日の雫で剣）', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 1), un: 'shop' },
+  { id: 'g3', ch: '最初の依頼', t: '依頼人に武器を届けよう', how: '工房の依頼カウンターで注文を聞く', c: () => count(S.made, 1), un: 'entrust' },
+  { id: 'g7', t: '森の深さ1の強敵を倒そう', how: '冒険の地図で「強敵を託す」か、自分で戦う', c: () => count(S.depth[0], 1), un: 'gate' },
+  { id: 'good1', ch: '腕を上げる', t: '「優」以上の出来で打とう', how: '「叩いて打つ」で3つの段をていねいに', c: () => count(+S.gradeBest || 0, 2), un: 'daily' },
+  { id: 'g4', t: '武器を合わせて6本打とう', how: '素材の組み合わせを変えてみよう', c: () => count(S.crafted, 6), un: 'night' },
+  
   { id: 'g8', t: '夜に武器を打とう', how: 'ベッドで眠ると夜になる', c: () => count(S.cnt.night, 1), un: 'mart' },
+  { id: 'g9', t: '今日の注文を1つこなそう', how: '鍛冶の画面のいちばん上', c: () => count((+S.dailyEver || 0) + Object.keys(S.quests || {}).length, 1) },
+  { id: 'god1', ch: '名工への道', t: '初めての神業を出そう', how: '3つの段をすべて決める', c: () => count((+S.gradeBest || 0) >= 4 ? 1 : 0, 1), un: 'mbook' },
   { id: 'stall', t: '図鑑に武器を8種のせよう', how: '打ったことのない組み合わせを試す', c: () => count(dexCount(), 8), un: 'shelf' },
-  { id: 'g10', t: '森の深さ2の強敵を倒そう', how: '弱点の属性の武器を打って、託すか戦う', c: () => count(S.depth[0], 2), un: 'process' },
-  { id: 'shu1', t: '「秀」以上の出来で打とう', how: '腕前が上がると、省略しても良い出来になる', c: () => count(+S.gradeBest || 0, 3), un: 'facility' },
-  { id: 'g12', t: '図鑑に武器を10種のせよう', how: '打ったことのない組み合わせを試す', c: () => count(dexCount(), 10), un: 'auto' },
+  { id: 'town', t: '展示棚に武器を飾ろう', how: '工房の左下の展示棚へ', c: () => count((S.inv.some(i => i.shelf) ? 1 : 0) + (S.cnt.sold >= 3 ? 1 : 0), 1), un: 'srank' },
+  { id: 'g10', ch: '工房を広げる', t: '森の深さ2の強敵を倒そう', how: '弱点の属性の武器を打って、託すか戦う', c: () => count(S.depth[0], 2), un: 'appr' },
+  { id: 'shu1', t: '「秀」以上の出来で打とう', how: '腕前が上がると、省略しても良い出来になる', c: () => count(+S.gradeBest || 0, 3), un: 'qual' },
+  { id: 'g12', t: '図鑑に武器を10種のせよう', how: '打ったことのない組み合わせを試す', c: () => count(dexCount(), 10), un: 'puzzle' },
   { id: 'fuse', t: '武器を合わせて12本打とう', how: 'いろいろな組み合わせを試そう', c: () => count(S.crafted, 12), un: 'fuse' },
-  { id: 'weather', t: '継承の祠で武器を継承しよう', how: '町はずれの祠へ（町の道の左下）', c: () => count(S.cnt.fuse, 1), un: 'weather' },
-  { id: 'g13', t: '森の深さ3の強敵を倒そう', how: '精鋼の武器があると心強い', c: () => count(S.depth[0], 3), un: 'meteor' },
-  { id: 'town', t: '展示棚に武器を飾ろう', how: '工房の左下の展示棚へ', c: () => count((S.inv.some(i => i.shelf) ? 1 : 0) + (S.cnt.sold >= 3 ? 1 : 0), 1), un: 'reno' },
-  { id: 'g14', t: '依頼人に5回届けよう', how: '依頼人は常連になると良い物を持ち帰る', c: () => count(S.made, 5) },
-  { id: 'g15', t: '森の主を倒そう', how: '森の深さ5。弱点は風。託してもいい', c: () => count(S.bosses[0], 1) },
-  { id: 'g16', t: '湖への橋をかけよう', how: '冒険の地図の「？？？」を調べる', c: () => count(S.road[0], 1) },
+  { id: 'weather', t: '継承の祠で武器を継承しよう', how: '町はずれの祠へ（町の道の左下）', c: () => count(S.cnt.fuse, 1), un: 'process' },
+  { id: 'g13', t: '森の深さ3の強敵を倒そう', how: '精鋼の武器があると心強い', c: () => count(S.depth[0], 3), un: 'facility' },
+  { id: 'g14', t: '依頼人に5回届けよう', how: '依頼人は常連になると良い物を持ち帰る', c: () => count(S.made, 5), un: 'weather' },
+  { id: 'g15', ch: '森の主', t: '森の主を倒そう', how: '森の深さ5。弱点は風。託してもいい', c: () => count(S.bosses[0], 1) },
+  { id: 'g16', ch: 'みなも湖', t: '湖への橋をかけよう', how: '冒険の地図の「？？？」を調べる', c: () => count(S.road[0], 1) },
   { id: 'built', t: '町はずれの建物を1つ建て終えよう', how: '工房の改築から、水車小屋か訓練場を3段階目に', c: () => count(Math.max(S.bld.mill, S.bld.hall), 3) },
   { id: 'g17', t: 'みなも湖の主を倒そう', how: '湖の奥を目指そう', c: () => count(S.bosses[1], 1) },
-  { id: 'g18', t: '鉱山への大扉を開こう', how: '冒険の地図で素材を確かめる', c: () => count(S.road[1], 1) },
+  { id: 'g18', ch: 'きらめき鉱山', t: '鉱山への大扉を開こう', how: '冒険の地図で素材を確かめる', c: () => count(S.road[1], 1) },
   { id: 'g19', t: 'きらめき鉱山の女王蟻を倒そう', how: '地の力が苦手', c: () => count(S.bosses[2], 1) },
   { id: 'g20', t: '秘伝武器を5本見つけよう', how: '図鑑のヒントを手がかりに', c: () => count(Object.keys(S.dex).filter(k => W[k] && W[k].kind === 'secret').length, 5) }
 ];
 // the underground palace is only for those who have finished everything, even in older saves
 // features taken out in the 鍛冶が主役 tidy-up (2026-12-02): they never open again
 const GONE = new Set(['heir', 'dye', 'sharp', 'soul', 'cook', 'shield', 'order', 'trade', 'weekly', 'inner', 'redo', 'pray', 'dummy', 'workers', 'named', 'memory', 'tidy', 'quests', 'stall', 'black', 'garden', 'pot', 'tool', 'it_frost', 'it_focus', 'it_ward', 'it_crit', 'it_regen', 'it_dark', 'it_light']);
-function isOpen(k) { if (GONE.has(k)) return false; return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart', 'qual', 'ougi', 'duo', 'cut1', 'wtheme', 'entrust', 'shelf', 'rest', 'dsend', 'reno', 'srank', 'daily', 'mbook', 'tower', 'towermat'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
+function isOpen(k) { if (GONE.has(k)) return false; return !k || (S.free && !['dungeon', 'relic', 'inner', 'weekly', 'armor', 'evo', 'tengai', 'sky', 'beacon', 'order', 'trade', 'pray', 'fuel', 'quench', 'dunmat', 'variant', 'starmat', 'machine', 'cursemat', 'mastery', 'swap', 'spiritfight', 'named', 'history', 'tales', 'memory', 'rival', 'part2', 'part2end', 'core', 'dream', 'dummy', 'cook', 'ring', 'dye', 'shield', 'soul', 'set', 'morph', 'heir', 'auto', 'notice', 'tidy', 'wish', 'search', 'box', 'redo', 'sharp', 'mei', 'reso', 'horde', 'wxf', 'appr', 'bench', 'mart', 'qual', 'ougi', 'duo', 'cut1', 'wtheme', 'entrust', 'shelf', 'rest', 'dsend', 'reno', 'srank', 'daily', 'mbook', 'tower', 'towermat', 'spirit', 'trait', 'meteor'].includes(k) && !k.startsWith('reg') && !k.startsWith('it_') && !k.startsWith('rare')) || !!S.unl[k]; }
 // ids stay with their goals when new ones are put between them
 const addAfter = (id, goal) => GOALS.splice(GOALS.findIndex(g => g.id === id) + 1, 0, goal);
 // three goals for every region beyond the mine
 let last_ = 'g20';
 const regionGoals = (reg, k) => {
   const a = k + 3;
-  [{ id: 'road' + a, t: reg.road.n + 'を完成させよう', how: '冒険の地図の「？？？」を調べる', c: () => count(unlocked(a) ? 1 : 0, 1) },
+  [{ id: 'road' + a, ch: reg.n, t: reg.road.n + 'を完成させよう', how: '冒険の地図の「？？？」を調べる', c: () => count(unlocked(a) ? 1 : 0, 1) },
     { id: 'dep' + a, t: reg.n + 'の深さ3の強敵を倒そう', how: '新しい素材で、強い武器を打とう', c: () => count(S.depth[a], 3) },
     { id: 'lord' + a, t: reg.lord[0] + 'を倒そう', how: '深さ5。弱点は' + weakOf(reg.lord[2]), c: () => count(S.bosses[a], 1) }
   ].forEach(g => { addAfter(last_, g); last_ = g.id; });
@@ -5094,7 +5096,7 @@ regsInOrder.forEach(([reg, k]) => { if (reg.road.ending) regionGoals(reg, k); })
 const reward = i => ({ gold: 80 + i * 40, crystal: i % 2 ? 2 : 1, stone: i % 3 === 2 ? 1 : 0 });
 function checkGoals() {
   // older saves keep everything and simply jump to the first goal not yet met
-  if (S.goal < 0) { S.goal = 0; while (S.goal < GOALS.length) { const [n, m] = GOALS[S.goal].c(); if (n < m) break; S.done[GOALS[S.goal].id] = 1; S.goal++; } save(); }
+  if (S.goal < 0) { S.goal = 0; while (S.goal < GOALS.length) { const [n, m] = GOALS[S.goal].c(); if (n < m) break; S.done[GOALS[S.goal].id] = 1; const un = GOALS[S.goal].un; if (un && !GONE.has(un)) { S.unl[un] = 1; if (window.C9_READY) (WITH[un] || []).forEach(k => { S.unl[k] = 1; }); } S.goal++; } save(); }
   while (GOALS[S.goal] && S.done[GOALS[S.goal].id]) S.goal++;
   goalBar();
   const g = GOALS[S.goal];
@@ -5110,6 +5112,7 @@ function checkGoals() {
   S.crystal += rw.stone;
   const fresh_ = g.un && !isOpen(g.un) && !GONE.has(g.un);
   if (g.un) S.unl[g.un] = 1;
+  if (g.un && window.C9_READY) { (WITH[g.un] || []).forEach(k => { S.unl[k] = 1; }); if (fresh_) gapNote(); }
   if (fresh_ && g.un === 'garden' && !S.beds[0]) S.beds[0] = { h: 'herb', at: Date.now() };
   if (fresh_ && g.un === 'night') S.clock = 0;
   if (g.un === 'reno') S.unl.town = 1;
@@ -5129,7 +5132,7 @@ function goalBar() {
   const g = GOALS[S.goal];
   let html;
   if (!g) html = isOpen('dungeon') ? '<b>やり込み</b> 神話の武器 ' + legendOwned() + '/12' : '<b>目標</b> すべて達成！';
-  else { const [n, m] = g.c(); html = '<b>目標' + (S.goal + 1) + '</b> ' + g.t + (m > 1 ? '（' + n + '/' + m + '）' : '') + (g.un && !isOpen(g.un) ? '<span class="gift">解放：？？？</span>' : ''); }
+  else { const [n, m] = g.c(); const ch = chapterOf(S.goal); html = '<b>第' + ch.n + '章</b> ' + g.t + (m > 1 ? '（' + n + '/' + m + '）' : '') + (g.un && !isOpen(g.un) ? '<span class="gift">解放：？？？</span>' : ''); }
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 function goalInfo() {
@@ -5137,7 +5140,7 @@ function goalInfo() {
   const done = GOALS.filter(x => S.done[x.id]).slice(-4).map(x => '<div>✓ ' + x.t + '</div>').join('');
   show('<div style="font-size:17px">目標</div>' + (g ? '<div class="card"><b>' + g.t + '</b><div class="small">' + g.how + '</div></div>' : '<div>すべて達成！</div>') + (done ? '<div class="small" style="text-align:left">' + done + '</div>' : ''));
 }
-$('#quest').onclick = () => { Sound.play('tap'); goalInfo(); };
+$('#quest').onclick = () => { Sound.play('tap'); if (typeof chapterInfo === 'function') chapterInfo(); else goalInfo(); };
 setInterval(checkGoals, 700);
 const storyDone = () => GOALS.every(g => S.done[g.id]) && S.bosses.every(b => b > 0);
 function checkEndgame() {
@@ -7335,7 +7338,7 @@ const WHERE = {
   auto: '鍛冶の画面', search: '素材の一覧と鍛冶の素材袋', box: '武器の詳しい画面・装備の倉庫タブ', redo: '打ち上がった直後', sharp: '組み替えの台の「研ぐ」', mei: '組み替えの台の「銘」', reso: '工房の奥の相性の手帳', horde: '冒険中', wxf: '冒険中', appr: '工房の奥の弟子の部屋', notice: '右上のお知らせ', named: '地図の派遣', history: '武器の詳しい画面', mastery: '装備の武器タブ', process: '持ち物の加工', workers: '冒険者の宿', garden: '町の薬草畑', stall: '町の露店', fuse: '町の空き地', black: '夜の闇市', order: 'よろず屋', trade: '持ち物の素材', pray: '地図', beacon: '素材の説明', night: '昼と夜', tool: '調合小屋',
 };
 SCREENS.features = () => {
-  const keys = [...new Set(OPENERS.map(o => o.key))].filter(k => UNL[k] && !k.startsWith('it_') && !['part2', 'part2end', 'cut1'].includes(k));
+  const keys = [...new Set(OPENERS.map(o => o.key).concat(GOALS.map(g => g.un).filter(Boolean)))].filter(k => UNL[k] && !GONE.has(k) && !k.startsWith('it_') && !['part2', 'part2end', 'cut1'].includes(k) && !(window.C9_READY && (isQuiet(k) || FROM_START.includes(k))));
   const got = keys.filter(k => S.unl[k]).length;
   return head('機能の一覧', 'manual', got + ' / ' + keys.length) + '<div class="card small">解放した機能と、どこから開くか。まだの物は？？？。</div>' +
     keys.map(k => S.unl[k] ? '<div class="card small row"><div class="grow"><b>' + UNL[k][0] + '</b>' + (WHERE[k] ? '<br>場所：' + WHERE[k] : '') + '</div><button class="small" ' + on(() => show('<div><b>' + UNL[k][0] + '</b></div><div class="small" style="text-align:left">' + UNL[k][1] + '</div>')) + '>説明</button></div>' : '<div class="card small" style="opacity:.6">？？？</div>').join('');
@@ -7723,9 +7726,9 @@ SCREENS.appr = () => {
   const A = appr();
   const now = Date.now();
   const card = (x, k) => '<div class="card"><div class="row"><div class="grow"><b>' + x.n + '</b>　' + (x.staff ? '職人' : '弟子 Lv' + x.lv) + '<div class="small">' + (x.staff ? '一人前の職人' : '次のLvまで ' + Math.max(0, 3 * (x.lv + 1) - x.xp)) + '・ひとつ約' + Math.ceil(apprSpeed(x) / 60000) + '分</div></div></div>' +
-    '<div class="g3" style="margin-top:4px"><button class="small' + (x.mode === 'forge' ? ' on' : '') + '" ' + on(() => { x.mode = 'forge'; save(); render(); }) + '>武器を打つ</button><button class="small' + (x.mode === 'order' ? ' on' : '') + '" ' + on(() => { x.mode = 'order'; save(); render(); }) + '>依頼をこなす</button><button class="small' + (x.mode === 'gather' ? ' on' : '') + '" ' + on(() => { x.mode = 'gather'; save(); render(); }) + '>素材を集める</button></div>' +
+    (window.C9_READY ? apprModeRow(x) : '') +
     (x.mode === 'gather' && window.C4_READY ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => { const l = apprAreas(); const k = l.indexOf(x.area); x.area = k + 1 < l.length ? l[k + 1] : -1; save(); render(); }) + '>行き先：' + (AREAS[x.area] && apprAreas().includes(x.area) ? AREAS[x.area].n : 'おまかせ') + '（タップで変える）</button>' : '') +
-    (x.mode === 'forge' ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => pickView('打つ武器種', TNAME.map((n, t) => [t, n]), x.type, v => { x.type = v; save(); render(); })) + '>打つ武器種：<b>' + TNAME[x.type] + '</b>（条件は鍛冶のおまかせ：' + afLabel(afState()) + '）</button>' : '<div class="small" style="margin-top:4px">依頼人の形・獲物の弱点・求めるランクで、素材を節約して打って渡す</div>') +
+    (x.mode === 'forge' ? '<button class="small" style="width:100%;margin-top:4px" ' + on(() => pickView('打つ武器種', TNAME.map((n, t) => [t, n]), x.type, v => { x.type = v; save(); render(); })) + '>打つ武器種：<b>' + TNAME[x.type] + '</b>（条件は鍛冶のおまかせ：' + afLabel(afState()) + '）</button>' : x.mode === 'order' ? '<div class="small" style="margin-top:4px">依頼人の形・獲物の弱点・求めるランクで、素材を節約して打って渡す</div>' : '') +
     '<div class="small" style="margin-top:4px">' + (x.at <= now ? '<b>仕上がっている！</b>' : '次の仕上がりまで あと' + Math.ceil((x.at - now) / 60000) + '分') + '</div>' +
     (x.log.length ? '<div class="small" style="text-align:left;color:#6a5a40">' + x.log.slice(-3).map(l => '・' + l).join('<br>') + '</div>' : '') + '</div>';
   return head('弟子の部屋', 'forge', '金 ' + S.gold) +
@@ -7883,13 +7886,14 @@ MANUAL.push(['打ち込みの3段', '「叩いて打つ」で3つの段に挑む
 
 // ===== 台：組み替える (染め込み・変形・刻印・研ぐ・銘) =====
 const BENCH = { u: 0 };
-OPENERS.push({ key: 'bench', ready: () => (S.crafted || 0) >= 6 || ['dye', 'morph', 'sharp', 'mei'].some(k => S.unl[k]) });
+OPENERS.push({ key: 'bench', ready: () => S.bosses[0] > 0 || ['morph', 'mei'].some(k => S.unl[k]) });
 UNL.bench = ['組み替えの台', '工房の奥に<b>組み替えの台</b>ができたよ。<br>打った武器の<b>付与効果を結晶で引き直す</b>（刻印）のはここ。この先、変形・銘も、この台にまとまっていくよ。'];
 MANUAL.push(['組み替えの台', '工房の奥から。打った武器に手を加える場所。刻印（付与効果を結晶1で引き直す）、変形、銘を刻む、がタブで並ぶ。', 'bench']);
 const BENCH_TABS = [['rune', '刻印', () => true], ['morph', '変形', () => isOpen('morph')], ['meib', '銘', () => isOpen('mei')]];
 function benchTabs(cur) {
   const list = BENCH_TABS.filter(([, , ok]) => ok());
-  return '<div style="display:grid;grid-template-columns:repeat(' + Math.max(2, list.length) + ',1fr);gap:4px;margin-bottom:6px">' + list.map(([k, n]) => '<button class="small' + (cur === k ? ' on' : '') + '" style="min-height:40px" ' + on(() => go(k)) + '>' + n + '</button>').join('') + '</div>';
+  if (window.C9_READY) newSeen(cur === 'meib' ? 'mei' : cur);
+  return '<div style="display:grid;grid-template-columns:repeat(' + Math.max(2, list.length) + ',1fr);gap:4px;margin-bottom:6px">' + list.map(([k, n]) => '<button class="small' + (cur === k ? ' on' : '') + '" style="min-height:40px" ' + on(() => go(k)) + '>' + n + (window.C9_READY ? newTag(k === 'meib' ? 'mei' : k) : '') + '</button>').join('') + '</div>';
 }
 const benchPick = (list, cur, fn) => '<div class="g3">' + list.map(x => '<button class="tile' + (x === cur ? ' on' : '') + '" ' + on(() => fn(x)) + '>' + img(W[x.w].img, 44) + '<span>' + wname(x) + '</span></button>').join('') + '</div>';
 SCREENS.rune = () => {
@@ -9200,6 +9204,115 @@ const wsrc = inst => inst && inst.gd >= 4 ? meisterSrc(W[inst.w].img, inst.gd) :
 const wimg = (inst, size) => img(wsrc(inst), size);
 MANUAL.push(['名工型', '神業で打った武器は金の縁取り、極みは紫の縁取りと光で、見た目が変わる。持ち物・展示棚・塔などで見分けられる。', 'core']);
 window.C8_READY = 1;
+
+// ===== 2026-12-02 (7): one new thing at a time, in chapters; conveniences are simply there; hidden things stay hidden =====
+
+// ----- conveniences that are there from the start, with no popup and no manual page -----
+const FROM_START = ['auto', 'wish', 'search', 'box', 'notice', 'core'];
+// small seasonings of adventure and collection: they open quietly, the player finds them
+const QUIET = new Set(['quench', 'history', 'mastery', 'swap', 'spiritfight', 'variant', 'machine', 'starmat', 'cursemat', 'horde', 'wxf', 'beacon', 'dunmat', 'sky', 'spirit', 'trait', 'meteor', 'rest', 'reno', 'town', 'morph', 'mei', 'set', 'reso', 'towermat', 'cut1']);
+const isQuiet = k => QUIET.has(k) || /^rare\d/.test(k);
+function startFeatures() { FROM_START.forEach(k => { S.unl[k] = 1; }); }
+startFeatures();
+// whatever the goals hand out is no longer also opened on the side
+const GOAL_KEYS = new Set(GOALS.map(g => g.un).filter(Boolean));
+for (let i = OPENERS.length - 1; i >= 0; i--) if (GOAL_KEYS.has(OPENERS[i].key) || FROM_START.includes(OPENERS[i].key)) OPENERS.splice(i, 1);
+// what used to come with the goals, now opened by play itself (quietly)
+OPENERS.push({ key: 'spirit', ready: () => S.depth[0] >= 1 });
+OPENERS.push({ key: 'trait', ready: () => (S.crafted || 0) >= 15 });
+OPENERS.push({ key: 'meteor', ready: () => S.bosses[0] > 0 });
+
+// ----- the manual keeps only what a player has to learn; conveniences and secrets are left out -----
+const MANUAL_DROP = ['おまかせ', 'ほしい物リスト・お気に入り', 'お知らせ・次にやること', 'おすすめ装備', '素材の検索', '倉庫', '芯を打つ', 'しぼり込みと並べ替え',
+  '神話の武器', '太古の武器', '太古の復元と打ち直し', '激化', '天外', '塔の素材と塔の秘伝', '名工型',
+  '変異種', '隕鉄・星の素材', '古代機械の部品', '呪物', '地下宮の素材', '素材の相性', '希少素材', '天候と時間の素材', '流れ星の夜', '素材の気質', '第2部'];
+for (let i = MANUAL.length - 1; i >= 0; i--) if (MANUAL_DROP.includes(MANUAL[i][0])) MANUAL.splice(i, 1);
+
+// ----- one new thing at a time: at least 10 minutes of play and 5 blades since the last one -----
+const GAP_MS = 10 * 60000, GAP_CRAFT = 5;
+const gapState = () => (S.gap && typeof S.gap === 'object' ? S.gap : (S.gap = { t: -1e9, c: -99 }));
+const gapOpen = () => { const g = gapState(); return (+S.play || 0) - g.t >= GAP_MS || (S.crafted || 0) - g.c >= GAP_CRAFT * 3; };
+const gapNote = () => { const g = gapState(); g.t = +S.play || 0; g.c = S.crafted || 0; };
+// grouped unlocks: the second half opens with the first and is told in the same card
+const WITH = { qual: ['rest'], shelf: ['reno', 'town'], fuel: ['quench'] };
+function checkAcquire2() {
+  if (R || screen === 'battle' || screen === 'inwork' || screen === 'finale' || modal.classList.contains('show') || (typeof F3 === 'object' && F3.st)) return;
+  const ready = OPENERS.filter(x => !S.unl[x.key] && !GONE.has(x.key) && x.ready());
+  if (!ready.length) return;
+  // the quiet ones just open
+  const quiet = ready.filter(o => isQuiet(o.key));
+  quiet.forEach(o => { S.unl[o.key] = 1; if (o.first) o.first(); if (['morph', 'mei'].includes(o.key)) newMark(o.key); });
+  if (quiet.length) save();
+  const loud = ready.filter(o => !isQuiet(o.key));
+  if (!loud.length || !gapOpen()) return;
+  const o = loud[0];
+  S.unl[o.key] = 1;
+  if (o.first) o.first();
+  (WITH[o.key] || []).forEach(k => { S.unl[k] = 1; });
+  gapNote();
+  save();
+  Sound.play('secret');
+  if (!UNL[o.key]) return;
+  show('<div style="font-size:17px">新しくできること</div><div class="card" style="background:var(--t-gold)"><b>' + UNL[o.key][0] + '</b><div class="small" style="text-align:left">' + UNL[o.key][1] + '</div></div><div class="small">くわしくは説明書へ。</div>', [['わかった', () => { if (screen !== 'home') render(); else worldHud(); }, 'on']]);
+}
+UNL.qual = ['上質な素材', '冒険や弟子が、ときどき<b>上</b>や<b>極</b>の素材を持ち帰るようになったよ。叩いて打つときに使うと、打ち込みが楽になって出来も良くなる。<br>工房の奥の<b>寝かせ炉</b>で素材を寝かせても、上や極に変わることがある。'];
+UNL.shelf = ['工房を広げる', '工房の左下の<b>展示棚</b>に、自慢の武器を飾れるようになったよ。飾った武器を見に客が来て、閉じている間も金が入る。<br>たまった金は、工房の奥の<b>工房の改築</b>で使える（町はずれの建物もここから）。'];
+
+// ----- NEW marks on things that appear inside a screen instead of a popup -----
+const newMark = k => { (S.newk = S.newk && typeof S.newk === 'object' ? S.newk : {})[k] = 1; };
+const newTag = k => S.newk && S.newk[k] ? ' <b style="background:#d2452f;color:#fff;border-radius:6px;padding:0 4px;font-size:10px">NEW</b>' : '';
+const newSeen = k => { if (S.newk && S.newk[k]) { delete S.newk[k]; save(); } };
+
+// ----- apprentices start with one job; the other two come later, one at a time -----
+const APPR_MODES = [['gather', '素材を集める', () => true], ['forge', '武器を打つ', () => (S.crafted || 0) >= 40 || S.bosses[2] > 0], ['order', '依頼をこなす', () => S.bosses[3] > 0 || (S.made || 0) >= 15]];
+setInterval(() => { APPR_MODES.forEach(([k, , ok]) => { if (ok() && !(S.apmode && S.apmode[k])) { (S.apmode = S.apmode || {})[k] = 1; if (k !== 'gather' && isOpen('appr')) newMark('ap_' + k); } }); }, 3000);
+
+function apprModeRow(x) {
+  const list = APPR_MODES.filter(([k, , ok]) => ok() || x.mode === k);
+  if (list.length < 2) return '<div class="small" style="margin-top:4px">仕事：' + list[0][1] + '</div>';
+  return '<div style="display:grid;grid-template-columns:repeat(' + list.length + ',1fr);gap:4px;margin-top:4px">' + list.map(([k, n]) => '<button class="small' + (x.mode === k ? ' on' : '') + '" ' + on(() => { x.mode = k; newSeen('ap_' + k); save(); render(); }) + '>' + n + newTag('ap_' + k) + '</button>').join('') + '</div>';
+}
+// ----- chapters: the first five teach the forge (about an hour), then one land is one chapter -----
+function chapterOf(idx) {
+  let n = 0, name = '', start = 0;
+  for (let i = 0; i <= Math.min(idx, GOALS.length - 1); i++) if (GOALS[i].ch) { n++; name = GOALS[i].ch; start = i; }
+  if (idx >= GOALS.length) return { n: n + 1, name: S.ending ? 'やり込み' : 'その先へ', start: GOALS.length };
+  return { n, name, start };
+}
+function chapterInfo() {
+  const ch = chapterOf(S.goal);
+  let end = GOALS.findIndex((g, i) => i > ch.start && g.ch);
+  if (end < 0) end = GOALS.length;
+  const list = GOALS.slice(ch.start, end);
+  const rows = list.map((g, k) => {
+    const i = ch.start + k;
+    const done = S.done[g.id];
+    const now = i === S.goal;
+    const gift = g.un && !GONE.has(g.un) ? (done || isOpen(g.un) ? '<span class="small" style="color:#8a4b1f">' + (UNL[g.un] ? UNL[g.un][0] : '') + '</span>' : '<span class="small" style="color:#8a4b1f">？？？</span>') : '';
+    return '<div class="card row small" style="text-align:left' + (now ? ';background:var(--t-gold)' : done ? ';opacity:.6' : '') + '"><span class="grow">' + (done ? '✓ ' : now ? '▶ ' : '・') + g.t + (now ? '<br><span style="color:#8a6a5a">' + g.how + '</span>' : '') + '</span>' + gift + '</div>';
+  }).join('');
+  show('<div class="small">第' + ch.n + '章</div><div style="font-size:18px">' + ch.name + '</div>' + (rows || '<div class="small">目標はすべて達成！</div>'), [['とじる', null, 'on']]);
+}
+// a new chapter gets its own small title card
+let CH_SEEN = null;
+setInterval(() => {
+  if (R || modal.classList.contains('show') || screen !== 'home') return;
+  const ch = chapterOf(S.goal);
+  if (CH_SEEN === null) { CH_SEEN = +S.chSeen || 0; if (CH_SEEN >= 999) { CH_SEEN = ch.n; S.chSeen = ch.n; } }
+  if (ch.n > CH_SEEN && S.goal < GOALS.length) {
+    CH_SEEN = ch.n;
+    S.chSeen = ch.n;
+    save();
+    Sound.play('open');
+    show('<div class="small">第' + ch.n + '章</div><div style="font-size:22px">' + ch.name + '</div><div class="small">' + GOALS[S.goal].t + '</div>', [['はじめる', null, 'on']]);
+  }
+}, 1500);
+function cut6Migrate(s) {
+  if (s.cut6) return;
+  s.cut6 = 1;
+  if ((+s.crafted || 0) > 0) { s.goal = -1; s.chSeen = 999; }
+}
+window.C9_READY = 1;
 render();
 checkGoals();
 initCloud();
