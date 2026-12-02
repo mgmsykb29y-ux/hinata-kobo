@@ -104,13 +104,18 @@ img{image-rendering:pixelated}
 .hs.on{background:var(--gold)}
 .hs img{width:80%;height:80%}
 .hs b{position:absolute;right:1px;bottom:-2px;font-size:11px;font-weight:400;text-shadow:0 0 2px #fff,0 0 2px #fff}
-#tabs{display:grid;grid-template-columns:repeat(6,1fr);background:#fff8e4;border-top:3px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
-#tabs button{border:0;border-radius:0;box-shadow:none;background:transparent;font-size:11px;min-height:42px;padding:2px 0;border-right:1px solid #d9b779}
+#tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:#fff;border-top:3px solid var(--ink);padding:12px 5px calc(6px + env(safe-area-inset-bottom));position:relative;z-index:20}
+#tabs button{position:relative;border:0;border-bottom:4px solid rgba(0,0,0,.3);border-radius:12px;box-shadow:none;color:#fff;font-size:12px;min-height:56px;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;-webkit-text-stroke:3px #2c2c2a;paint-order:stroke fill;letter-spacing:.5px;transition:transform .08s}
+#tabs button:active{transform:translateY(2px);box-shadow:none}
+#tabs button span{line-height:1.1}
+#tabs button .tic{display:block;width:26px;height:26px;background-size:100% 100%;image-rendering:pixelated;-webkit-text-stroke:0}
+#tabs button:nth-child(1){background:#D85A30}#tabs button:nth-child(2){background:#639922}#tabs button:nth-child(3){background:#378ADD}#tabs button:nth-child(4){background:#7F77DD}#tabs button:nth-child(5){background:#BA7517}#tabs button:nth-child(6){background:#888780}
+#tabs button .tdot{position:absolute;top:-5px;right:-2px;width:14px;height:14px;border-radius:50%;background:#E24B4A;border:2px solid #fff;box-sizing:border-box}
 #tip.inarena{top:44px;width:80%;font-size:11px;padding:4px 8px;opacity:.93}
 #tip{z-index:15;position:absolute;left:50%;top:8px;transform:translateX(-50%);width:92%;pointer-events:none;display:none;background:#fff8e4;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;font-size:12px;text-align:center;z-index:4}
 .hs{min-height:0;padding:0;box-shadow:none}
 #pad div.on{background:var(--gold)}
-#tabs button.on{background:var(--gold)}
+#tabs button.on{transform:translateY(-6px);outline:2px solid #fff;box-shadow:0 0 0 4px var(--ink)}
 input.srch{width:100%;font-size:15px;padding:8px 10px;border:3px solid var(--ink);border-radius:10px;margin:4px 0 6px;background:#fff}
 #next{display:block;width:100%;min-height:26px;border:0;border-bottom:3px solid var(--ink);border-radius:0;box-shadow:none;background:var(--t-blue);font-size:12px;text-align:left;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bell{font-size:12px;padding:4px 8px;min-height:34px;margin-right:6px;background:#fff8e4}
@@ -171,6 +176,21 @@ body.inarena #pad{display:none}
 @keyframes rvshake{0%,100%{transform:translate(0,0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(3px,0)}}
 .rvshake{animation:rvshake .45s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.hb{background:#3a1010;margin:-10px -12px -40px;padding:14px 16px 48px;min-height:calc(100% + 50px);color:#fff}
+.hb button,.hb .pill{position:relative;background:#000!important;color:#fff!important;border:0!important;border-radius:0!important;box-shadow:0 -3px 0 #fff,0 3px 0 #fff,-3px 0 0 #fff,3px 0 0 #fff!important;margin-left:3px;margin-right:3px;transform:none}
+.hb button{width:calc(100% - 6px)!important;margin-bottom:12px!important}
+.hb button:active{transform:translateY(2px)}
+.hb button:after,.hb .pill:after{content:"";position:absolute;inset:3px;border:1px solid #5F5E5A;pointer-events:none}
+.hb button .small,.hb button span.small{color:#FAC775!important}
+.hb button.on{color:#FAC775!important;box-shadow:0 -3px 0 #FAC775,0 3px 0 #FAC775,-3px 0 0 #FAC775,3px 0 0 #FAC775!important;font-size:22px;height:66px!important}
+.hb button.on:after{border-color:#854F0B}
+.hb div.card{background:transparent!important;border:0!important;box-shadow:none!important;color:#fff;padding-left:0!important;padding-right:0!important}
+.hb div.card .small,.hb .small{color:#FAC775}
+.hb .pill{padding:4px 10px;margin-bottom:10px}
+.hb .bnr{margin:3px 3px 14px}
+.hb .bnr>div{border-radius:0!important;border:0!important;box-shadow:0 -3px 0 #fff,0 3px 0 #fff,-3px 0 0 #fff,3px 0 0 #fff!important}
+.hb .lockl{color:#888780}
 </style>
 </head>
 <body>
@@ -9431,12 +9451,12 @@ SCREENS.hubf = () => {
   if (isOpen('night')) extra.push(['眠って' + (isNight() ? '朝' : '夜') + 'にする', 'var(--t-blue)', () => sleep(), '昼と夜で、採れる素材や武器の効きが変わる']);
   if (isOpen('shop')) extra.push(['よろず屋', 'var(--t-green)', () => go('shop'), '素材・薬草・回復薬を買う']);
   if (isOpen('facility')) extra.push(['作業台（工房を整える）', 'var(--t-sand)', () => go('facility'), '炉や台の設備']);
-  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px">' + pill('金 ' + S.gold) + pill('結晶 ' + S.crystal) + (S.star ? pill('星片 ' + S.star) : '') + (isOpen('night') ? pill(isNight() ? '夜' : '昼') : '') + '</div>' +
-    hubBanner() + (window.C6_READY ? srLine() : '') + todayCard() +
+  return '<div class="hb"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px">' + pill('金 ' + S.gold) + pill('結晶 ' + S.crystal) + (S.star ? pill('星片 ' + S.star) : '') + (isOpen('night') ? pill(isNight() ? '夜' : '昼') : '') + '</div>' +
+    '<div class="bnr">' + hubBanner() + '</div>' + (window.C6_READY ? srLine() : '') + todayCard() +
     '<button class="on" style="height:62px;width:100%;margin-bottom:8px" ' + on(() => { F.order = null; go('forge'); }) + '>鍛冶をする</button>' +
     ((open.length || extra.length) ? '<div class="small" style="text-align:left;margin:4px 2px"><b>工房の設備</b></div>' : '') +
     extra.map(([n, c, fn, sub]) => tabBtn(n, c, fn, sub)).join('') +
-    open.map(([k, n, c]) => '<button style="height:52px;width:100%;margin-bottom:6px;background:' + c + '" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>').join('') + lockedLine(nLock);
+    open.map(([k, n, c]) => '<button style="height:52px;width:100%;margin-bottom:6px;background:' + c + '" ' + on(() => { if (k === 'fuse') FU = { base: 0, mat: 0, pick: '', drop: undefined }; go(k); }) + '>' + n + '</button>').join('') + lockedLine(nLock) + '</div>';
 };
 SCREENS.hubv = () => {
   const dream = isOpen('dream') && typeof dsendReady === 'function' && dsendReady();
@@ -9468,6 +9488,25 @@ SCREENS.hubb = () => {
     '<button style="height:52px;width:100%;margin-bottom:6px" ' + on(() => chapterInfo()) + '>今の章の目標を見る</button>';
 };
 
+// pixel-art icons for the tabs (11x11), drawn once with a dark outline
+const TAB_PIX = [
+  ['..#######..', '.#########.', '.#########.', '..#######..', '....###....', '....###....', '....###....', '....###....', '....###....', '....###....', '....###....'],
+  ['.#.........', '.######....', '.########..', '.#########.', '.########..', '.######....', '.#.........', '.#.........', '.#.........', '.#.........', '.#.........'],
+  ['....###....', '.#########.', '.#.......#.', '.#.#####.#.', '.#.......#.', '.#.#####.#.', '.#.......#.', '.#.###...#.', '.#.......#.', '.#########.', '...........'],
+  ['..###.###..', '.####.####.', '.####.####.', '.#.##.##.#.', '.####.####.', '.#.##.##.#.', '.####.####.', '.####.####.', '.####.####.', '.####.####.', '...........'],
+  ['...#####...', '..#.....#..', '.#########.', '.#########.', '.##.###.##.', '.##.###.##.', '.#########.', '.#########.', '.#########.', '.#########.', '...........'],
+  ['.....#.....', '.##.###.##.', '.#########.', '..###.###..', '.###...###.', '####...####', '.###...###.', '..###.###..', '.#########.', '.##.###.##.', '.....#.....']
+];
+const _tabIc = [];
+function tabIcon(i) {
+  if (_tabIc[i]) return _tabIc[i];
+  const cv = document.createElement('canvas'); cv.width = 13; cv.height = 13;
+  const g = cv.getContext('2d');
+  const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1); };
+  TAB_PIX[i].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) g.fillStyle = '#2c2c2a', g.fillRect(x + 1 + dx, y + 1 + dy, 1, 1); }));
+  TAB_PIX[i].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') px(x, y, '#fff'); }));
+  return (_tabIc[i] = cv.toDataURL());
+}
 // a red dot on the tab where something is waiting
 function tabDots() {
   const bs = document.querySelectorAll('#tabs button');
@@ -9479,9 +9518,10 @@ function tabDots() {
     clientState().back > 0 || (typeof taleNews === 'function' && taleNews()) || (typeof rivalNews === 'function' && rivalNews()),
     false, false, false
   ];
-  ['工房', '冒険', '依頼', '手帳', 'カバン', '設定'].forEach((n, i) => { const want = n + (dots[i] ? '<b style="color:#d2452f">●</b>' : ''); if (bs[i].innerHTML !== want) bs[i].innerHTML = want; });
+  ['工房', '冒険', '依頼', '手帳', 'カバン', '設定'].forEach((n, i) => { const want = '<i class="tic" style="background-image:url(' + tabIcon(i) + ')"></i><span>' + n + '</span>' + (dots[i] ? '<b class="tdot"></b>' : ''); if (bs[i].innerHTML !== want) bs[i].innerHTML = want; });
 }
 setInterval(tabDots, 1500);
+setTimeout(tabDots, 30);
 
 // the tab that is open is lit
 const TAB_OF = { hubf: 0, forge: 0, back: 0, hubv: 1, map: 1, tower: 1, dream: 1, hubr: 2, clients: 2, daily: 2, shelf: 2, appr: 2, reno: 2, hubb: 3, dex: 3, mbook: 3, reso: 3, manual: 3, bag: 4, settings: 5 };
